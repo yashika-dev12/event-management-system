@@ -1,0 +1,137 @@
+package console;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.Scanner;
+
+/**
+ * Utility class to handle console user input safely.
+ * Belongs to Module 2 (Event Management).
+ *
+ * Prevents common Scanner newline/buffer issues by consistently reading full lines
+ * and parsing them. Validates input formats and types without crashing.
+ */
+public class ConsoleInput {
+
+    private static final Scanner SCANNER = new Scanner(System.in);
+    // Strict DD-MM-YYYY formatter (ResolverStyle.STRICT requires uuuu for year)
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+
+    /**
+     * Reads a non-empty string from the console.
+     * Continues prompting until the user provides non-whitespace text.
+     *
+     * @param prompt The message displayed to the user
+     * @return Valid non-empty trimmed string
+     */
+    public static String readNonEmptyString(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String input = SCANNER.nextLine().trim();
+            if (!input.isEmpty()) {
+                return input;
+            }
+            System.out.println(">> Error: Input cannot be empty. Please enter a valid value.");
+        }
+    }
+
+    /**
+     * Reads a valid positive integer (> 0).
+     * Continues prompting until a valid integer greater than 0 is entered.
+     *
+     * @param prompt The message displayed to the user
+     * @return Positive integer value
+     */
+    public static int readPositiveInt(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String input = SCANNER.nextLine().trim();
+            try {
+                int value = Integer.parseInt(input);
+                if (value > 0) {
+                    return value;
+                }
+                System.out.println(">> Error: Value must be a positive number greater than 0.");
+            } catch (NumberFormatException e) {
+                System.out.println(">> Error: Invalid number format. Please enter digits only.");
+            }
+        }
+    }
+
+    /**
+     * Reads a valid Event ID (positive integer).
+     *
+     * @param prompt The message displayed to the user
+     * @return Valid event ID (> 0)
+     */
+    public static int readValidEventId(String prompt) {
+        return readPositiveInt(prompt);
+    }
+
+    /**
+     * Reads a date in DD-MM-YYYY format and converts it to a LocalDate.
+     * Validates both the format and the real-world calendar validity (e.g., leap years, days in month).
+     *
+     * @param prompt The message displayed to the user
+     * @return Valid LocalDate object
+     */
+    public static LocalDate readDate(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String input = SCANNER.nextLine().trim();
+            try {
+                // Parse using strict resolver
+                return LocalDate.parse(input, DATE_FORMATTER);
+            } catch (DateTimeParseException e) {
+                System.out.println(">> Error: Invalid date or format. Please enter a valid date in DD-MM-YYYY format (e.g., 25-12-2026).");
+            }
+        }
+    }
+
+    /**
+     * Reads an integer menu choice within a specified range [min, max].
+     *
+     * @param prompt The message displayed to the user
+     * @param min    Minimum valid option number
+     * @param max    Maximum valid option number
+     * @return Valid integer choice within range
+     */
+    public static int readMenuChoice(String prompt, int min, int max) {
+        while (true) {
+            System.out.print(prompt);
+            String input = SCANNER.nextLine().trim();
+            try {
+                int choice = Integer.parseInt(input);
+                if (choice >= min && choice <= max) {
+                    return choice;
+                }
+                System.out.println(">> Error: Please select an option between " + min + " and " + max + ".");
+            } catch (NumberFormatException e) {
+                System.out.println(">> Error: Invalid choice. Please enter a valid number.");
+            }
+        }
+    }
+
+    /**
+     * Reads a Yes/No confirmation from the user.
+     * Accepts 'Y', 'YES', 'N', 'NO' (case-insensitive).
+     *
+     * @param prompt The message displayed to the user
+     * @return true if user confirmed with Yes, false if No
+     */
+    public static boolean readConfirmation(String prompt) {
+        while (true) {
+            System.out.print(prompt + " (Y/N): ");
+            String input = SCANNER.nextLine().trim().toUpperCase();
+            if (input.equals("Y") || input.equals("YES")) {
+                return true;
+            } else if (input.equals("N") || input.equals("NO")) {
+                return false;
+            }
+            System.out.println(">> Error: Please answer with 'Y' (Yes) or 'N' (No).");
+        }
+    }
+}
