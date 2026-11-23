@@ -107,7 +107,7 @@ public class RegistrationDAO {
     // Saves attendance; if it was already marked, the old value is replaced
     public boolean markAttendance(Attendance a) throws SQLException {
         String sql = "INSERT INTO Attendance (registration_id, status) VALUES (?, ?) "
-                   + "ON DUPLICATE KEY UPDATE status = VALUES(status)";
+                   + "AS new_val ON DUPLICATE KEY UPDATE status = new_val.status";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, a.getRegistrationId());

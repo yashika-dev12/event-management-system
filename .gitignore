@@ -10,3 +10,8 @@ target/
 .vscode/
 .idea/
 *.iml
+
+# Local configuration and credentials
+db.properties
+*.local.properties
+.env
