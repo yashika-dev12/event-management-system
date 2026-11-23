@@ -6,14 +6,12 @@ import service.RegistrationService;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Scanner;
 
 // Console menu for Module 3: Registration & Attendance
 // Main.java calls: new RegistrationConsole().showRegistrationMenu();
 public class RegistrationConsole {
 
     private RegistrationService service = new RegistrationService();
-    private Scanner sc = new Scanner(System.in);
 
     public void showRegistrationMenu() {
         while (true) {
@@ -81,8 +79,7 @@ public class RegistrationConsole {
 
     private void markAttendance() throws SQLException {
         int registrationId = readInt("Enter Registration ID: ");
-        System.out.print("Present or Absent? (P/A): ");
-        String answer = sc.nextLine().trim().toUpperCase();
+        String answer = ConsoleInput.readNonEmptyString("Present or Absent? (P/A): ").toUpperCase();
 
         if (answer.equals("P")) {
             System.out.println(service.markAttendance(registrationId, true));
@@ -112,16 +109,9 @@ public class RegistrationConsole {
         }
     }
 
-    // Keeps asking until the user types a whole number
+    // Reads a positive integer using the shared ConsoleInput handler
     private int readInt(String message) {
-        while (true) {
-            System.out.print(message);
-            try {
-                return Integer.parseInt(sc.nextLine().trim());
-            } catch (NumberFormatException e) {
-                System.out.println("Please enter a number.");
-            }
-        }
+        return ConsoleInput.readPositiveInt(message);
     }
 
     // Lets you run this module on its own for testing

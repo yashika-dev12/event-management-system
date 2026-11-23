@@ -1,6 +1,12 @@
-ConsoleInput.class
-EventConsole.class
-EventDAO.class
-DBConnection.class
-Event.class
-EventService.class
+# Compiled Java bytecode
+*.class
+
+# Output and build directories
+out/
+bin/
+target/
+
+# IDE files
+.vscode/
+.idea/
+*.iml
