@@ -1,0 +1,6 @@
+ConsoleInput.class
+EventConsole.class
+EventDAO.class
+DBConnection.class
+Event.class
+EventService.class
