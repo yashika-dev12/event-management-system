@@ -33,7 +33,7 @@ public class EventDAO {
         String sql = "INSERT INTO Events (organizer_id, category_id, event_name, description, " +
                      "event_date, venue, capacity, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection conn = DBConnection.getConnection();
+        try (Connection conn = DBConnection.getInstance().openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, event.getOrganizerId());
@@ -61,7 +61,7 @@ public class EventDAO {
         String sql = "SELECT event_id, organizer_id, category_id, event_name, description, " +
                      "event_date, venue, capacity, status FROM Events ORDER BY event_date ASC, event_id ASC";
 
-        try (Connection conn = DBConnection.getConnection();
+        try (Connection conn = DBConnection.getInstance().openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 
@@ -84,7 +84,7 @@ public class EventDAO {
         String sql = "SELECT event_id, organizer_id, category_id, event_name, description, " +
                      "event_date, venue, capacity, status FROM Events WHERE event_id = ?";
 
-        try (Connection conn = DBConnection.getConnection();
+        try (Connection conn = DBConnection.getInstance().openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, eventId);
@@ -110,7 +110,7 @@ public class EventDAO {
                      "description = ?, event_date = ?, venue = ?, capacity = ?, status = ? " +
                      "WHERE event_id = ?";
 
-        try (Connection conn = DBConnection.getConnection();
+        try (Connection conn = DBConnection.getInstance().openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, event.getOrganizerId());
@@ -138,7 +138,7 @@ public class EventDAO {
     public boolean deleteEvent(int eventId) throws SQLException {
         String sql = "DELETE FROM Events WHERE event_id = ?";
 
-        try (Connection conn = DBConnection.getConnection();
+        try (Connection conn = DBConnection.getInstance().openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, eventId);
@@ -157,7 +157,7 @@ public class EventDAO {
         Map<Integer, String> categories = new LinkedHashMap<>();
         String sql = "SELECT category_id, category_name FROM Categories ORDER BY category_id ASC";
 
-        try (Connection conn = DBConnection.getConnection();
+        try (Connection conn = DBConnection.getInstance().openConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
              ResultSet rs = stmt.executeQuery()) {
 

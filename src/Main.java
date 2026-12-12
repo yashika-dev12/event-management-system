@@ -2,8 +2,9 @@ import console.ConsoleInput;
 import console.EventConsole;
 import console.RegistrationConsole;
 import database.DatabaseSetup;
-import model.User;
+import dto.UserDTO;
 import service.UserService;
+import util.ValidationUtil;
 
 /**
  * Main.java
@@ -121,7 +122,7 @@ public class Main {
 
         String name = ConsoleInput.readNonEmptyString("Enter Full Name: ");
         String email = ConsoleInput.readNonEmptyString("Enter Email Address: ");
-        if (!email.contains("@")) {
+        if (!ValidationUtil.isValidEmail(email)) {
             System.out.println(">> Error: Invalid email format. Email must contain '@'.");
             return;
         }
@@ -146,8 +147,8 @@ public class Main {
                 break;
         }
 
-        User newUser = new User(0, name, email, password, role);
-        boolean success = userService.registerUser(newUser);
+        UserDTO newUser = new UserDTO(0, name, email, role);
+        boolean success = userService.registerUser(newUser, password);
 
         if (success) {
             System.out.println(">> SUCCESS: User registered successfully with role '" + role + "'!");
@@ -164,7 +165,7 @@ public class Main {
         String email = ConsoleInput.readNonEmptyString("Enter Email Address: ");
         String password = ConsoleInput.readNonEmptyString("Enter Password: ");
 
-        User user = userService.login(email, password);
+        UserDTO user = userService.login(email, password);
 
         if (user != null) {
             System.out.println(">> SUCCESS: Login successful! Welcome, " + user.getName() + ".");
@@ -182,7 +183,7 @@ public class Main {
         System.out.println("------------------------------------");
 
         int userId = ConsoleInput.readPositiveInt("Enter User ID: ");
-        User user = userService.viewUser(userId);
+        UserDTO user = userService.viewUser(userId);
 
         if (user != null) {
             System.out.println("------------------------------------");
@@ -202,7 +203,7 @@ public class Main {
         System.out.println("------------------------------------");
 
         int userId = ConsoleInput.readPositiveInt("Enter User ID to Update: ");
-        User existing = userService.viewUser(userId);
+        UserDTO existing = userService.viewUser(userId);
 
         if (existing == null) {
             System.out.println(">> No user found with ID: " + userId);
@@ -214,12 +215,13 @@ public class Main {
 
         String newName = ConsoleInput.readNonEmptyString("Enter New Full Name: ");
         String newEmail = ConsoleInput.readNonEmptyString("Enter New Email Address: ");
-        if (!newEmail.contains("@")) {
+        if (!ValidationUtil.isValidEmail(newEmail)) {
             System.out.println(">> Error: Invalid email format. Email must contain '@'.");
             return;
         }
 
-        boolean updated = userService.updateUser(userId, newName, newEmail);
+        UserDTO updatedUser = new UserDTO(userId, newName, newEmail, existing.getRole());
+        boolean updated = userService.updateUser(updatedUser);
         if (updated) {
             System.out.println(">> SUCCESS: User profile updated successfully!");
         } else {

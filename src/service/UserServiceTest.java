@@ -1,6 +1,6 @@
 package service;
 
-import model.User;
+import dto.UserDTO;
 
 public class UserServiceTest {
 
@@ -8,21 +8,21 @@ public class UserServiceTest {
 
         UserService service = new UserService();
 
-        User user = new User(1, "Harshika",
-                "harshika@gmail.com", "12345", "PARTICIPANT");
+        UserDTO user = new UserDTO(1, "Harshika",
+                "harshika@gmail.com", "PARTICIPANT");
 
         // Register
         System.out.println("Registration: " +
-                service.registerUser(user));
+                service.registerUser(user, "12345"));
 
         // Login
-        User loggedIn = service.login(
+        UserDTO loggedIn = service.login(
                 "harshika@gmail.com", "12345");
 
         System.out.println("Login: " + (loggedIn != null));
 
         // View user
-        User viewed = service.viewUser(1);
+        UserDTO viewed = service.viewUser(1);
 
         if (viewed != null) {
             System.out.println("Name: " + viewed.getName());

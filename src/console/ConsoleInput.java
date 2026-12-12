@@ -1,9 +1,9 @@
 package console;
 
+import util.DateUtil;
+
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.Scanner;
 
 /**
@@ -16,9 +16,10 @@ import java.util.Scanner;
 public class ConsoleInput {
 
     private static final Scanner SCANNER = new Scanner(System.in);
-    // Strict DD-MM-YYYY formatter (ResolverStyle.STRICT requires uuuu for year)
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-uuuu")
-            .withResolverStyle(ResolverStyle.STRICT);
+
+    private ConsoleInput() {
+        // Utility class; prevent instantiation
+    }
 
     /**
      * Reads a non-empty string from the console.
@@ -83,8 +84,8 @@ public class ConsoleInput {
             System.out.print(prompt);
             String input = SCANNER.nextLine().trim();
             try {
-                // Parse using strict resolver
-                return LocalDate.parse(input, DATE_FORMATTER);
+                // Parse using strict resolver from shared DateUtil
+                return LocalDate.parse(input, DateUtil.STRICT_INPUT_FORMATTER);
             } catch (DateTimeParseException e) {
                 System.out.println(">> Error: Invalid date or format. Please enter a valid date in DD-MM-YYYY format (e.g., 25-12-2026).");
             }

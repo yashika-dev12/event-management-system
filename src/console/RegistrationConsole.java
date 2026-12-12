@@ -1,7 +1,7 @@
 package console;
 
-import model.Attendance;
-import model.Registration;
+import dto.AttendanceDTO;
+import dto.RegistrationDTO;
 import service.RegistrationService;
 
 import java.sql.SQLException;
@@ -11,7 +11,15 @@ import java.util.List;
 // Main.java calls: new RegistrationConsole().showRegistrationMenu();
 public class RegistrationConsole {
 
-    private RegistrationService service = new RegistrationService();
+    private final RegistrationService service;
+
+    public RegistrationConsole() {
+        this.service = new RegistrationService();
+    }
+
+    public RegistrationConsole(RegistrationService service) {
+        this.service = service;
+    }
 
     public void showRegistrationMenu() {
         while (true) {
@@ -29,7 +37,7 @@ public class RegistrationConsole {
             System.out.println("8. Return to Main Menu");
             System.out.println("====================================");
 
-            int choice = readInt("Enter your choice: ");
+            int choice = ConsoleInput.readPositiveInt("Enter your choice: ");
 
             try {
                 switch (choice) {
@@ -40,10 +48,10 @@ public class RegistrationConsole {
                         printRegistrations(service.getAllRegistrations());
                         break;
                     case 3:
-                        printRegistrations(service.getRegistrationsByEvent(readInt("Enter Event ID: ")));
+                        printRegistrations(service.getRegistrationsByEvent(ConsoleInput.readPositiveInt("Enter Event ID: ")));
                         break;
                     case 4:
-                        System.out.println(service.cancelRegistration(readInt("Enter Registration ID: ")));
+                        System.out.println(service.cancelRegistration(ConsoleInput.readPositiveInt("Enter Registration ID: ")));
                         break;
                     case 5:
                         checkStatus();
@@ -66,19 +74,19 @@ public class RegistrationConsole {
     }
 
     private void register() throws SQLException {
-        int userId = readInt("Enter User ID: ");
-        int eventId = readInt("Enter Event ID: ");
+        int userId = ConsoleInput.readPositiveInt("Enter User ID: ");
+        int eventId = ConsoleInput.readPositiveInt("Enter Event ID: ");
         System.out.println(service.registerForEvent(userId, eventId));
     }
 
     private void checkStatus() throws SQLException {
-        int userId = readInt("Enter User ID: ");
-        int eventId = readInt("Enter Event ID: ");
+        int userId = ConsoleInput.readPositiveInt("Enter User ID: ");
+        int eventId = ConsoleInput.readPositiveInt("Enter Event ID: ");
         System.out.println("Status: " + service.checkStatus(userId, eventId));
     }
 
     private void markAttendance() throws SQLException {
-        int registrationId = readInt("Enter Registration ID: ");
+        int registrationId = ConsoleInput.readPositiveInt("Enter Registration ID: ");
         String answer = ConsoleInput.readNonEmptyString("Present or Absent? (P/A): ").toUpperCase();
 
         if (answer.equals("P")) {
@@ -91,27 +99,22 @@ public class RegistrationConsole {
     }
 
     private void viewAttendance() throws SQLException {
-        List<Attendance> list = service.getAttendanceByEvent(readInt("Enter Event ID: "));
+        List<AttendanceDTO> list = service.getAttendanceByEvent(ConsoleInput.readPositiveInt("Enter Event ID: "));
         if (list.isEmpty()) {
             System.out.println("No attendance marked for this event yet.");
         }
-        for (Attendance a : list) {
+        for (AttendanceDTO a : list) {
             System.out.println(a);
         }
     }
 
-    private void printRegistrations(List<Registration> list) {
+    private void printRegistrations(List<RegistrationDTO> list) {
         if (list.isEmpty()) {
             System.out.println("No registrations found.");
         }
-        for (Registration r : list) {
+        for (RegistrationDTO r : list) {
             System.out.println(r);
         }
-    }
-
-    // Reads a positive integer using the shared ConsoleInput handler
-    private int readInt(String message) {
-        return ConsoleInput.readPositiveInt(message);
     }
 
     // Lets you run this module on its own for testing

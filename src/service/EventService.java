@@ -1,17 +1,20 @@
 package service;
 
 import dao.EventDAO;
+import dto.EventDTO;
 import model.Event;
+import util.ValidationUtil;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Service class handling business logic, data validation, and coordinating
- * operations between the Console layer and the Data Access (DAO) layer.
+ * operations between the Console layer (via EventDTO) and the DAO layer (via Event model).
  * Belongs to Module 2 (Event Management).
  */
 public class EventService {
@@ -42,67 +45,70 @@ public class EventService {
     /**
      * Validates and creates a new event.
      *
-     * @param event The Event to be created
+     * @param eventDTO The EventDTO containing event details
      * @return true if created successfully
      * @throws IllegalArgumentException If business validation fails
      * @throws SQLException             If a database operation fails
      */
-    public boolean createEvent(Event event) throws SQLException {
-        if (event == null) {
+    public boolean createEvent(EventDTO eventDTO) throws SQLException {
+        if (eventDTO == null) {
             throw new IllegalArgumentException("Event details cannot be null.");
         }
 
         // Validate business rules for a new event
-        validateEvent(event, true);
+        validateEvent(eventDTO, true);
 
-        return eventDAO.createEvent(event);
+        return eventDAO.createEvent(toModel(eventDTO));
     }
 
     /**
      * Retrieves all events in the system.
      *
-     * @return List of all events
+     * @return List of all events as EventDTOs
      * @throws SQLException If database retrieval fails
      */
-    public List<Event> viewAllEvents() throws SQLException {
-        return eventDAO.getAllEvents();
+    public List<EventDTO> viewAllEvents() throws SQLException {
+        List<Event> events = eventDAO.getAllEvents();
+        List<EventDTO> dtoList = new ArrayList<>();
+        if (events != null) {
+            for (Event event : events) {
+                dtoList.add(toDTO(event));
+            }
+        }
+        return dtoList;
     }
 
     /**
      * Finds an event by its unique ID.
      *
      * @param eventId The ID of the event to retrieve
-     * @return The Event object if found, or null otherwise
+     * @return The EventDTO if found, or null otherwise
      * @throws IllegalArgumentException If eventId is invalid
      * @throws SQLException             If database retrieval fails
      */
-    public Event getEventById(int eventId) throws SQLException {
-        if (eventId <= 0) {
-            throw new IllegalArgumentException("Event ID must be a positive number greater than 0.");
-        }
-        return eventDAO.getEventById(eventId);
+    public EventDTO getEventById(int eventId) throws SQLException {
+        ValidationUtil.requirePositive(eventId, "Event ID");
+        return toDTO(eventDAO.getEventById(eventId));
     }
 
     /**
      * Validates and updates an existing event's details.
      *
-     * @param event The Event object with updated values
+     * @param eventDTO The EventDTO object with updated values
      * @return true if updated successfully
      * @throws IllegalArgumentException If business validation fails
      * @throws SQLException             If a database operation fails
      */
-    public boolean updateEvent(Event event) throws SQLException {
-        if (event == null) {
+    public boolean updateEvent(EventDTO eventDTO) throws SQLException {
+        if (eventDTO == null) {
             throw new IllegalArgumentException("Event details cannot be null.");
         }
-        if (event.getEventId() <= 0) {
-            throw new IllegalArgumentException("Event ID must be a positive number greater than 0.");
-        }
+        ValidationUtil.requirePositive(eventDTO.getEventId(), "Event ID");
 
         // Validate event fields (for update, past date might be allowed if status is COMPLETED)
-        validateEvent(event, false);
+        validateEvent(eventDTO, false);
 
-        return eventDAO.updateEvent(event);
+        return eventDAO.updateEvent(toModel(eventDTO));
     }
 
     /**
@@ -115,9 +121,7 @@ public class EventService {
      * @throws SQLException             If database deletion fails or is blocked by foreign key constraints
      */
     public boolean deleteEvent(int eventId) throws SQLException {
-        if (eventId <= 0) {
-            throw new IllegalArgumentException("Event ID must be a positive number greater than 0.");
-        }
+        ValidationUtil.requirePositive(eventId, "Event ID");
 
         try {
             return eventDAO.deleteEvent(eventId);
@@ -145,20 +149,15 @@ public class EventService {
     }
 
     /**
-     * Validates an Event object against all system business rules.
+     * Validates an EventDTO object against all system business rules.
      *
-     * @param event      The event to validate
+     * @param event      The event DTO to validate
      * @param isNewEvent true if validating for initial creation, false if updating
      * @throws IllegalArgumentException If any validation rule is violated
      */
-    public void validateEvent(Event event, boolean isNewEvent) {
-        if (event.getEventName() == null || event.getEventName().trim().isEmpty()) {
-            throw new IllegalArgumentException("Event name cannot be empty.");
-        }
-
-        if (event.getDescription() == null || event.getDescription().trim().isEmpty()) {
-            throw new IllegalArgumentException("Description cannot be empty.");
-        }
+    public void validateEvent(EventDTO event, boolean isNewEvent) {
+        ValidationUtil.requireNonBlank(event.getEventName(), "Event name");
+        ValidationUtil.requireNonBlank(event.getDescription(), "Description");
 
         if (event.getEventDate() == null) {
             throw new IllegalArgumentException("Event date cannot be null.");
@@ -169,25 +168,11 @@ public class EventService {
             throw new IllegalArgumentException("Event date cannot be in the past for a newly created event.");
         }
 
-        if (event.getVenue() == null || event.getVenue().trim().isEmpty()) {
-            throw new IllegalArgumentException("Venue cannot be empty.");
-        }
-
-        if (event.getCapacity() <= 0) {
-            throw new IllegalArgumentException("Capacity must be a positive number greater than 0.");
-        }
-
-        if (event.getOrganizerId() <= 0) {
-            throw new IllegalArgumentException("Organizer ID must be a positive number greater than 0.");
-        }
-
-        if (event.getCategoryId() <= 0) {
-            throw new IllegalArgumentException("Category ID must be a positive number greater than 0.");
-        }
-
-        if (event.getStatus() == null || event.getStatus().trim().isEmpty()) {
-            throw new IllegalArgumentException("Event status cannot be empty.");
-        }
+        ValidationUtil.requireNonBlank(event.getVenue(), "Venue");
+        ValidationUtil.requirePositive(event.getCapacity(), "Capacity");
+        ValidationUtil.requirePositive(event.getOrganizerId(), "Organizer ID");
+        ValidationUtil.requirePositive(event.getCategoryId(), "Category ID");
+        ValidationUtil.requireNonBlank(event.getStatus(), "Event status");
 
         String normalizedStatus = event.getStatus().trim().toUpperCase();
         if (!VALID_STATUSES.contains(normalizedStatus)) {
@@ -195,5 +180,36 @@ public class EventService {
                     "'. Allowed values are: " + String.join(", ", VALID_STATUSES));
         }
         event.setStatus(normalizedStatus);
+    }
+
+    private Event toModel(EventDTO dto) {
+        return new Event(
+                dto.getEventId(),
+                dto.getOrganizerId(),
+                dto.getCategoryId(),
+                dto.getEventName(),
+                dto.getDescription(),
+                dto.getEventDate(),
+                dto.getVenue(),
+                dto.getCapacity(),
+                dto.getStatus()
+        );
+    }
+
+    private EventDTO toDTO(Event event) {
+        if (event == null) {
+            return null;
+        }
+        return new EventDTO(
+                event.getEventId(),
+                event.getOrganizerId(),
+                event.getCategoryId(),
+                event.getEventName(),
+                event.getDescription(),
+                event.getEventDate(),
+                event.getVenue(),
+                event.getCapacity(),
+                event.getStatus()
+        );
     }
 }
