@@ -81,8 +81,10 @@ public class DBConnection {
                 if (props.getProperty("db.password") != null) {
                     dbPassword = props.getProperty("db.password").trim();
                 }
-            } catch (IOException ignored) {
-                // If read fails, fallback to environment variables or defaults
+            } catch (IOException e) {
+                // If read fails, fall back to environment variables or defaults, but record the problem
+                exception.ErrorLogger.log("Reading db.properties", e);
+                System.out.println("[WARN] Could not read db.properties. Using environment variables or defaults.");
             }
         }
 

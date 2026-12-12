@@ -1,108 +1,193 @@
 package service;
 
+import dao.EventDAO;
 import dao.RegistrationDAO;
+import dao.UserDAO;
+import database.DBConnection;
 import dto.AttendanceDTO;
 import dto.RegistrationDTO;
+import exception.DuplicateRegistrationException;
+import exception.EmsException;
+import exception.ErrorLogger;
+import exception.ResourceNotFoundException;
+import exception.SqlExceptionTranslator;
 import model.Attendance;
 import model.Registration;
+import validation.AttendanceValidator;
+import validation.EventValidator;
+import validation.RegistrationValidator;
+import validation.UserValidator;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-// Business rules for registration and attendance (Module 3)
+// Business rules for registration and attendance (Modules 3 and 4)
 public class RegistrationService {
 
-    private static final String STATUS_REGISTERED = "REGISTERED";
-    private static final String STATUS_CANCELLED = "CANCELLED";
-    private static final String ATTENDANCE_PRESENT = "PRESENT";
-    private static final String ATTENDANCE_ABSENT = "ABSENT";
+    private static final String STATUS_REGISTERED = RegistrationValidator.REGISTERED;
+    private static final String STATUS_CANCELLED = RegistrationValidator.CANCELLED;
 
     private final RegistrationDAO dao;
+    private final UserValidator userValidator;
+    private final EventValidator eventValidator;
 
     public RegistrationService() {
-        this.dao = new RegistrationDAO();
+        this(new RegistrationDAO());
     }
 
     public RegistrationService(RegistrationDAO dao) {
+        this(dao, new UserDAO(), new EventDAO());
+    }
+
+    public RegistrationService(RegistrationDAO dao, UserDAO userDAO, EventDAO eventDAO) {
         this.dao = dao;
+        this.userValidator = new UserValidator(userDAO);
+        this.eventValidator = new EventValidator(eventDAO, userDAO);
     }
 
-    // Registers a user for an event (no duplicate registrations)
-    public String registerForEvent(int userId, int eventId) throws SQLException {
-        Registration existing = dao.getRegistration(userId, eventId);
+    /**
+     * Registers a user for an event. The capacity check, duplicate check and insert
+     * run in ONE transaction, with the event row locked, so two people cannot take the last seat.
+     *
+     * @throws DuplicateRegistrationException if the user is already registered
+     * @throws exception.EventCapacityException if the event is full
+     * @throws ResourceNotFoundException      if the user or event does not exist
+     */
+    public String registerForEvent(int userId, int eventId) throws EmsException {
+        UserValidator.validateUserId(userId);
+        EventValidator.validateEventId(eventId);
+        userValidator.requireUserExists(userId);
 
-        if (existing != null) {
-            if (STATUS_REGISTERED.equals(existing.getStatus())) {
-                return "User " + userId + " is already registered for event " + eventId + ".";
+        try (Connection con = DBConnection.getInstance().openConnection()) {
+            con.setAutoCommit(false);
+            try {
+                int capacity = dao.lockEventAndGetCapacity(con, eventId);
+                if (capacity < 0) {
+                    throw new ResourceNotFoundException("Event ID does not exist.");
+                }
+                Registration existing = dao.getRegistration(con, userId, eventId);
+                int active = dao.countActiveRegistrations(con, eventId);
+
+                RegistrationValidator.validateCanRegister(existing, active, capacity);
+
+                String message;
+                if (existing != null) {
+                    // It was cancelled before, so register again
+                    dao.updateStatus(con, existing.getRegistrationId(), STATUS_REGISTERED);
+                    message = "Registered again! Registration ID: " + existing.getRegistrationId();
+                } else {
+                    int newId = dao.addRegistration(con,
+                            new Registration(userId, eventId, LocalDate.now(), STATUS_REGISTERED));
+                    message = "Registered successfully! Registration ID: " + newId;
+                }
+                con.commit();
+                return message;
+            } catch (SQLException | EmsException | RuntimeException e) {
+                rollbackQuietly(con);
+                throw e;
             }
-            // It was cancelled before, so register again
-            dao.updateStatus(existing.getRegistrationId(), STATUS_REGISTERED);
-            return "Registered again! Registration ID: " + existing.getRegistrationId();
+        } catch (SQLException e) {
+            if (SqlExceptionTranslator.isDuplicateKey(e)) {
+                ErrorLogger.log("Duplicate registration on insert", e);
+                throw new DuplicateRegistrationException("You are already registered for this event.", e);
+            }
+            throw SqlExceptionTranslator.translate(e, "Registering user " + userId + " for event " + eventId);
         }
-
-        Registration r = new Registration(userId, eventId, LocalDate.now(), STATUS_REGISTERED);
-        int newId = dao.addRegistration(r);
-        return "Registered successfully! Registration ID: " + newId;
     }
 
-    public List<RegistrationDTO> getAllRegistrations() throws SQLException {
-        return toRegistrationDTOList(dao.getAllRegistrations());
+    public List<RegistrationDTO> getAllRegistrations() throws EmsException {
+        try {
+            return toRegistrationDTOList(dao.getAllRegistrations());
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Listing registrations");
+        }
     }
 
-    public List<RegistrationDTO> getRegistrationsByEvent(int eventId) throws SQLException {
-        return toRegistrationDTOList(dao.getRegistrationsByEvent(eventId));
+    public List<RegistrationDTO> getRegistrationsByEvent(int eventId) throws EmsException {
+        eventValidator.requireEventExists(eventId);
+        try {
+            return toRegistrationDTOList(dao.getRegistrationsByEvent(eventId));
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Listing registrations for event " + eventId);
+        }
     }
 
     // Cancels a registration
-    public String cancelRegistration(int registrationId) throws SQLException {
-        Registration r = dao.getRegistrationById(registrationId);
-
-        if (r == null) {
-            return "No registration found with ID " + registrationId + ".";
+    public String cancelRegistration(int registrationId) throws EmsException {
+        RegistrationValidator.validateRegistrationId(registrationId);
+        try {
+            Registration r = dao.getRegistrationById(registrationId);
+            RegistrationValidator.validateCanCancel(r);
+            dao.updateStatus(registrationId, RegistrationValidator.validateStatus(STATUS_CANCELLED));
+            return "Registration " + registrationId + " cancelled.";
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Cancelling registration " + registrationId);
         }
-        if (STATUS_CANCELLED.equals(r.getStatus())) {
-            return "This registration is already cancelled.";
-        }
-        dao.updateStatus(registrationId, STATUS_CANCELLED);
-        return "Registration " + registrationId + " cancelled.";
     }
 
     // Returns REGISTERED, CANCELLED or NOT REGISTERED
-    public String checkStatus(int userId, int eventId) throws SQLException {
-        Registration r = dao.getRegistration(userId, eventId);
-        if (r == null) {
-            return "NOT REGISTERED";
+    public String checkStatus(int userId, int eventId) throws EmsException {
+        userValidator.requireUserExists(userId);
+        eventValidator.requireEventExists(eventId);
+        try {
+            Registration r = dao.getRegistration(userId, eventId);
+            return r == null ? "NOT REGISTERED" : r.getStatus();
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Checking registration status");
         }
-        return r.getStatus();
     }
 
-    // Marks a registered participant as PRESENT or ABSENT
-    public String markAttendance(int registrationId, boolean present) throws SQLException {
-        Registration r = dao.getRegistrationById(registrationId);
+    /**
+     * Marks attendance for a registration.
+     *
+     * @param status PRESENT or ABSENT (case-insensitive)
+     */
+    public String markAttendance(int registrationId, String status) throws EmsException {
+        RegistrationValidator.validateRegistrationId(registrationId);
+        String normalised = AttendanceValidator.validateStatus(status);
+        try {
+            Registration r = dao.getRegistrationById(registrationId);
+            AttendanceValidator.validateRegistrationCanReceiveAttendance(r);
+            AttendanceValidator.validateNotDuplicate(dao.getAttendanceByRegistration(registrationId), normalised);
 
-        if (r == null) {
-            return "No registration found with ID " + registrationId + ".";
+            dao.markAttendance(new Attendance(registrationId, normalised));
+            return "Attendance marked as " + normalised + " for registration " + registrationId + ".";
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Marking attendance for registration " + registrationId);
         }
-        if (STATUS_CANCELLED.equals(r.getStatus())) {
-            return "Cannot mark attendance: this registration is cancelled.";
-        }
-
-        String status = present ? ATTENDANCE_PRESENT : ATTENDANCE_ABSENT;
-        dao.markAttendance(new Attendance(registrationId, status));
-        return "Attendance marked as " + status + " for registration " + registrationId + ".";
     }
 
-    public List<AttendanceDTO> getAttendanceByEvent(int eventId) throws SQLException {
-        List<Attendance> attendanceList = dao.getAttendanceByEvent(eventId);
-        List<AttendanceDTO> dtoList = new ArrayList<>();
-        if (attendanceList != null) {
-            for (Attendance a : attendanceList) {
-                dtoList.add(new AttendanceDTO(a.getRegistrationId(), a.getStatus()));
+    // Kept for backward compatibility
+    public String markAttendance(int registrationId, boolean present) throws EmsException {
+        return markAttendance(registrationId,
+                present ? AttendanceValidator.PRESENT : AttendanceValidator.ABSENT);
+    }
+
+    public List<AttendanceDTO> getAttendanceByEvent(int eventId) throws EmsException {
+        eventValidator.requireEventExists(eventId);
+        try {
+            List<Attendance> attendanceList = dao.getAttendanceByEvent(eventId);
+            List<AttendanceDTO> dtoList = new ArrayList<>();
+            if (attendanceList != null) {
+                for (Attendance a : attendanceList) {
+                    dtoList.add(new AttendanceDTO(a.getRegistrationId(), a.getStatus()));
+                }
             }
+            return dtoList;
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Listing attendance for event " + eventId);
         }
-        return dtoList;
+    }
+
+    private void rollbackQuietly(Connection con) {
+        try {
+            con.rollback();
+        } catch (SQLException rollbackError) {
+            ErrorLogger.log("Rollback failed", rollbackError);
+        }
     }
 
     private List<RegistrationDTO> toRegistrationDTOList(List<Registration> registrations) {

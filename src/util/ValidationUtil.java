@@ -18,10 +18,10 @@ public final class ValidationUtil {
     }
 
     /**
-     * Checks basic email format (non-blank and contains '@').
+     * Checks email format (delegates to the shared validation.Validator).
      */
     public static boolean isValidEmail(String email) {
-        return !isNullOrBlank(email) && email.trim().contains("@");
+        return validation.Validator.isValidEmail(email);
     }
 
     /**

@@ -2,9 +2,10 @@ package console;
 
 import dto.EventDTO;
 import service.EventService;
+import validation.EventValidator;
 import util.DateUtil;
 
-import java.sql.SQLException;
+import exception.ErrorHandler;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -100,13 +101,13 @@ public class EventConsole {
             // Show available categories as a helper
             displayCategoriesHelper();
 
-            String name = ConsoleInput.readNonEmptyString("Enter Event Name: ");
-            String description = ConsoleInput.readNonEmptyString("Enter Description: ");
-            LocalDate date = ConsoleInput.readDate("Enter Event Date (DD-MM-YYYY): ");
-            String venue = ConsoleInput.readNonEmptyString("Enter Venue: ");
-            int capacity = ConsoleInput.readPositiveInt("Enter Maximum Capacity: ");
-            int categoryId = ConsoleInput.readPositiveInt("Enter Category ID: ");
-            int organizerId = ConsoleInput.readPositiveInt("Enter Organizer ID: ");
+            String name = ConsoleInput.readValidated("Enter Event Name: ", EventValidator::validateName);
+            String description = ConsoleInput.readValidated("Enter Description: ", EventValidator::validateDescription);
+            LocalDate date = ConsoleInput.readDate("Enter Event Date (DD-MM-YYYY): ", EventValidator::validateNewEventDate);
+            String venue = ConsoleInput.readValidated("Enter Venue: ", EventValidator::validateVenue);
+            int capacity = ConsoleInput.readPositiveInt("Enter Maximum Capacity: ", "Event capacity must be greater than zero.");
+            int categoryId = ConsoleInput.readPositiveInt("Enter Category ID: ", "Invalid category ID.", eventService::checkCategory);
+            int organizerId = ConsoleInput.readPositiveInt("Enter Organizer ID: ", "Organiser ID does not exist or is not an organiser.", eventService::checkOrganiser);
             String status = "UPCOMING"; // Default initial status for newly scheduled events
 
             // Summary confirmation
@@ -254,11 +255,11 @@ public class EventConsole {
 
             switch (fieldChoice) {
                 case 1:
-                    String newName = ConsoleInput.readNonEmptyString("Enter new Event Name: ");
+                    String newName = ConsoleInput.readValidated("Enter new Event Name: ", EventValidator::validateName);
                     event.setEventName(newName);
                     break;
                 case 2:
-                    String newDesc = ConsoleInput.readNonEmptyString("Enter new Description: ");
+                    String newDesc = ConsoleInput.readValidated("Enter new Description: ", EventValidator::validateDescription);
                     event.setDescription(newDesc);
                     break;
                 case 3:
@@ -266,21 +267,21 @@ public class EventConsole {
                     event.setEventDate(newDate);
                     break;
                 case 4:
-                    String newVenue = ConsoleInput.readNonEmptyString("Enter new Venue: ");
+                    String newVenue = ConsoleInput.readValidated("Enter new Venue: ", EventValidator::validateVenue);
                     event.setVenue(newVenue);
                     break;
                 case 5:
-                    int newCapacity = ConsoleInput.readPositiveInt("Enter new Capacity: ");
+                    int newCapacity = ConsoleInput.readPositiveInt("Enter new Capacity: ", "Event capacity must be greater than zero.");
                     event.setCapacity(newCapacity);
                     break;
                 case 6:
                     displayCategoriesHelper();
-                    int newCategoryId = ConsoleInput.readPositiveInt("Enter new Category ID: ");
+                    int newCategoryId = ConsoleInput.readPositiveInt("Enter new Category ID: ", "Invalid category ID.", eventService::checkCategory);
                     event.setCategoryId(newCategoryId);
                     break;
                 case 7:
                     System.out.println("Available Statuses: " + String.join(", ", EventService.VALID_STATUSES));
-                    String newStatus = ConsoleInput.readNonEmptyString("Enter new Status: ").toUpperCase();
+                    String newStatus = ConsoleInput.readValidated("Enter new Status: ", EventValidator::validateStatus).toUpperCase();
                     event.setStatus(newStatus);
                     break;
             }
@@ -410,14 +411,8 @@ public class EventConsole {
     /**
      * Centralized exception message printer to avoid repeated catch blocks across handlers.
      */
-    private void handleException(Exception e, String sqlPrefix) {
-        if (e instanceof IllegalArgumentException) {
-            System.out.println(">> Validation Error: " + e.getMessage());
-        } else if (e instanceof SQLException) {
-            System.out.println(sqlPrefix + e.getMessage());
-        } else {
-            System.out.println(">> Unexpected Error: " + e.getMessage());
-        }
+    private void handleException(Exception e, String ignoredPrefix) {
+        ErrorHandler.print(e);
     }
 
     /**
@@ -435,8 +430,9 @@ public class EventConsole {
                 }
                 System.out.println(sb.toString());
             }
-        } catch (Exception ignored) {
-            // Non-critical helper display; ignore if database is temporarily unavailable
+        } catch (Exception e) {
+            // Non-critical helper display: the real error surfaces when the category is validated
+            exception.ErrorLogger.log("Displaying category helper", e);
         }
     }
 

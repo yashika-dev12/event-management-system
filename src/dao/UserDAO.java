@@ -8,9 +8,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+/**
+ * JDBC access for the users table.
+ * SQL errors are propagated to the service layer, which translates them into
+ * friendly messages (they are no longer printed here).
+ */
 public class UserDAO {
 
-    public boolean registerUser(User user) {
+    public boolean registerUser(User user) throws SQLException {
         String query = "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)";
 
         try (Connection con = DBConnection.getInstance().openConnection();
@@ -21,16 +26,11 @@ public class UserDAO {
             ps.setString(3, user.getPassword());
             ps.setString(4, user.getRole());
 
-            int rows = ps.executeUpdate();
-            return rows > 0;
-
-        } catch (SQLException e) {
-            System.out.println(e.getMessage());
-            return false;
+            return ps.executeUpdate() > 0;
         }
     }
 
-    public User loginUser(String email, String password) {
+    public User loginUser(String email, String password) throws SQLException {
         String query = "SELECT * FROM users WHERE email = ? AND password = ?";
 
         try (Connection con = DBConnection.getInstance().openConnection();
@@ -44,15 +44,11 @@ public class UserDAO {
                     return extractUserFromResultSet(rs);
                 }
             }
-
-        } catch (SQLException e) {
-            System.out.println(e.getMessage());
         }
-
         return null;
     }
 
-    public User viewUser(int userId) {
+    public User viewUser(int userId) throws SQLException {
         String query = "SELECT * FROM users WHERE user_id = ?";
 
         try (Connection con = DBConnection.getInstance().openConnection();
@@ -65,15 +61,11 @@ public class UserDAO {
                     return extractUserFromResultSet(rs);
                 }
             }
-
-        } catch (SQLException e) {
-            System.out.println(e.getMessage());
         }
-
         return null;
     }
 
-    public boolean updateUser(int userId, String name, String email) {
+    public boolean updateUser(int userId, String name, String email) throws SQLException {
         String query = "UPDATE users SET name = ?, email = ? WHERE user_id = ?";
 
         try (Connection con = DBConnection.getInstance().openConnection();
@@ -83,12 +75,26 @@ public class UserDAO {
             ps.setString(2, email);
             ps.setInt(3, userId);
 
-            int rows = ps.executeUpdate();
-            return rows > 0;
+            return ps.executeUpdate() > 0;
+        }
+    }
 
-        } catch (SQLException e) {
-            System.out.println(e.getMessage());
-            return false;
+    /**
+     * Checks whether an email is already used by a user other than excludeUserId
+     * (pass 0 when registering a new user).
+     */
+    public boolean emailExists(String email, int excludeUserId) throws SQLException {
+        String query = "SELECT 1 FROM users WHERE email = ? AND user_id <> ?";
+
+        try (Connection con = DBConnection.getInstance().openConnection();
+             PreparedStatement ps = con.prepareStatement(query)) {
+
+            ps.setString(1, email);
+            ps.setInt(2, excludeUserId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
     }
 

@@ -32,13 +32,34 @@ public class MockTestRunner {
         EventDAO mockDAO = new MockEventDAO();
 
         // 2. Pass Mock DAO into EventService (Dependency Injection)
-        EventService mockService = new EventService(mockDAO);
+        EventService mockService = new EventService(mockDAO, new MockUserDAO(), new MockRegistrationDAO());
 
         // 3. Pass EventService into EventConsole
         EventConsole console = new EventConsole(mockService);
 
         // 4. Run the interactive console menu
         console.showEventMenu();
+    }
+
+    /** In-memory users: IDs 1 and 2 are ORGANISERs, ID 3 is a PARTICIPANT. */
+    static class MockUserDAO extends dao.UserDAO {
+        @Override
+        public model.User viewUser(int userId) {
+            switch (userId) {
+                case 1: return new model.User(1, "Organiser One", "org1@example.com", "x", "ORGANISER");
+                case 2: return new model.User(2, "Organiser Two", "org2@example.com", "x", "ORGANISER");
+                case 3: return new model.User(3, "Participant", "p@example.com", "x", "PARTICIPANT");
+                default: return null;
+            }
+        }
+    }
+
+    /** No registrations are held in memory. */
+    static class MockRegistrationDAO extends dao.RegistrationDAO {
+        @Override
+        public int countActiveRegistrations(int eventId) {
+            return 0;
+        }
     }
 
     /**
@@ -130,6 +151,11 @@ public class MockTestRunner {
             }
 
             return mockEvents.removeIf(e -> e.getEventId() == eventId);
+        }
+
+        @Override
+        public boolean categoryExists(int categoryId) throws SQLException {
+            return mockCategories.containsKey(categoryId);
         }
 
         @Override

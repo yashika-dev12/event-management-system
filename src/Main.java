@@ -4,7 +4,12 @@ import console.RegistrationConsole;
 import database.DatabaseSetup;
 import dto.UserDTO;
 import service.UserService;
-import util.ValidationUtil;
+import exception.DuplicateEmailException;
+import exception.EmsException;
+import exception.ErrorHandler;
+import validation.UserValidator;
+
+import java.util.NoSuchElementException;
 
 /**
  * Main.java
@@ -26,6 +31,14 @@ public class Main {
     private static final RegistrationConsole registrationConsole = new RegistrationConsole();
 
     public static void main(String[] args) {
+        try {
+            run();
+        } catch (NoSuchElementException e) {
+            System.out.println("\nInput closed. Exiting the application.");
+        }
+    }
+
+    private static void run() {
         System.out.println("==================================================");
         System.out.println("       EVENT MANAGEMENT SYSTEM (EMS) - CONSOLE    ");
         System.out.println("==================================================");
@@ -58,13 +71,13 @@ public class Main {
 
             switch (choice) {
                 case 1:
-                    showUserMenu();
+                    safely(Main::showUserMenu);
                     break;
                 case 2:
-                    eventConsole.showEventMenu();
+                    safely(eventConsole::showEventMenu);
                     break;
                 case 3:
-                    registrationConsole.showRegistrationMenu();
+                    safely(registrationConsole::showRegistrationMenu);
                     break;
                 case 4:
                     System.out.println();
@@ -120,40 +133,46 @@ public class Main {
         System.out.println("         REGISTER NEW USER          ");
         System.out.println("------------------------------------");
 
-        String name = ConsoleInput.readNonEmptyString("Enter Full Name: ");
-        String email = ConsoleInput.readNonEmptyString("Enter Email Address: ");
-        if (!ValidationUtil.isValidEmail(email)) {
-            System.out.println(">> Error: Invalid email format. Email must contain '@'.");
-            return;
-        }
+        try {
+            // Each field is checked as it is typed; the user may correct it immediately.
+            String name = ConsoleInput.readValidated("Enter Full Name: ", UserValidator::validateName);
+            String email = ConsoleInput.readValidated("Enter Email Address: ", UserValidator::validateEmailFormat);
+            String password = ConsoleInput.readValidated("Enter Password (min 8 chars, letters and numbers): ",
+                    UserValidator::validatePassword);
 
-        String password = ConsoleInput.readNonEmptyString("Enter Password: ");
+            System.out.println("Select User Role:");
+            System.out.println("1. PARTICIPANT");
+            System.out.println("2. ORGANISER");
+            System.out.println("3. ADMIN");
+            int roleChoice = ConsoleInput.readMenuChoice("Select Role (1-3): ", 1, 3);
+            String role;
+            switch (roleChoice) {
+                case 1:
+                    role = "PARTICIPANT";
+                    break;
+                case 2:
+                    role = "ORGANISER";
+                    break;
+                default:
+                    role = "ADMIN";
+                    break;
+            }
 
-        System.out.println("Select User Role:");
-        System.out.println("1. PARTICIPANT");
-        System.out.println("2. ORGANISER");
-        System.out.println("3. ADMIN");
-        int roleChoice = ConsoleInput.readMenuChoice("Select Role (1-3): ", 1, 3);
-        String role;
-        switch (roleChoice) {
-            case 1:
-                role = "PARTICIPANT";
-                break;
-            case 2:
-                role = "ORGANISER";
-                break;
-            default:
-                role = "ADMIN";
-                break;
-        }
-
-        UserDTO newUser = new UserDTO(0, name, email, role);
-        boolean success = userService.registerUser(newUser, password);
-
-        if (success) {
-            System.out.println(">> SUCCESS: User registered successfully with role '" + role + "'!");
-        } else {
-            System.out.println(">> FAILED: Could not register user. Please ensure the email is unique and inputs are valid.");
+            while (true) {
+                try {
+                    userService.registerUser(new UserDTO(0, name, email, role), password);
+                    System.out.println(">> SUCCESS: User registered successfully with role '" + role + "'!");
+                    return;
+                } catch (DuplicateEmailException e) {
+                    System.out.println(">> Error: " + e.getMessage());
+                    if (!ConsoleInput.readConfirmation("Do you want to try a different email?")) {
+                        return;
+                    }
+                    email = ConsoleInput.readValidated("Enter Email Address: ", UserValidator::validateEmailFormat);
+                }
+            }
+        } catch (EmsException e) {
+            ErrorHandler.print(e);
         }
     }
 
@@ -165,15 +184,19 @@ public class Main {
         String email = ConsoleInput.readNonEmptyString("Enter Email Address: ");
         String password = ConsoleInput.readNonEmptyString("Enter Password: ");
 
-        UserDTO user = userService.login(email, password);
+        try {
+            UserDTO user = userService.login(email, password);
 
-        if (user != null) {
-            System.out.println(">> SUCCESS: Login successful! Welcome, " + user.getName() + ".");
-            System.out.println("   User ID : " + user.getUserId());
-            System.out.println("   Email   : " + user.getEmail());
-            System.out.println("   Role    : " + user.getRole());
-        } else {
-            System.out.println(">> FAILED: Invalid email or password. Please try again.");
+            if (user != null) {
+                System.out.println(">> SUCCESS: Login successful! Welcome, " + user.getName() + ".");
+                System.out.println("   User ID : " + user.getUserId());
+                System.out.println("   Email   : " + user.getEmail());
+                System.out.println("   Role    : " + user.getRole());
+            } else {
+                System.out.println(">> FAILED: Invalid email or password. Please try again.");
+            }
+        } catch (EmsException e) {
+            ErrorHandler.print(e);
         }
     }
 
@@ -182,18 +205,17 @@ public class Main {
         System.out.println("         VIEW USER PROFILE          ");
         System.out.println("------------------------------------");
 
-        int userId = ConsoleInput.readPositiveInt("Enter User ID: ");
-        UserDTO user = userService.viewUser(userId);
-
-        if (user != null) {
+        int userId = ConsoleInput.readId("Enter User ID: ", "user");
+        try {
+            UserDTO user = userService.viewUser(userId);
             System.out.println("------------------------------------");
             System.out.println("  User ID  : " + user.getUserId());
             System.out.println("  Name     : " + user.getName());
             System.out.println("  Email    : " + user.getEmail());
             System.out.println("  Role     : " + user.getRole());
             System.out.println("------------------------------------");
-        } else {
-            System.out.println(">> No user found with ID: " + userId);
+        } catch (EmsException e) {
+            ErrorHandler.print(e);
         }
     }
 
@@ -202,30 +224,48 @@ public class Main {
         System.out.println("        UPDATE USER PROFILE         ");
         System.out.println("------------------------------------");
 
-        int userId = ConsoleInput.readPositiveInt("Enter User ID to Update: ");
-        UserDTO existing = userService.viewUser(userId);
+        int userId = ConsoleInput.readId("Enter User ID to Update: ", "user");
 
-        if (existing == null) {
-            System.out.println(">> No user found with ID: " + userId);
-            return;
+        try {
+            UserDTO existing = userService.viewUser(userId);
+
+            System.out.println("Current Name : " + existing.getName());
+            System.out.println("Current Email: " + existing.getEmail());
+
+            String newName = ConsoleInput.readValidated("Enter New Full Name: ", UserValidator::validateName);
+            String newEmail = ConsoleInput.readValidated("Enter New Email Address: ",
+                    UserValidator::validateEmailFormat);
+
+            while (true) {
+                try {
+                    userService.updateUser(new UserDTO(userId, newName, newEmail, existing.getRole()));
+                    System.out.println(">> SUCCESS: User profile updated successfully!");
+                    return;
+                } catch (DuplicateEmailException e) {
+                    System.out.println(">> Error: " + e.getMessage());
+                    if (!ConsoleInput.readConfirmation("Do you want to try a different email?")) {
+                        return;
+                    }
+                    newEmail = ConsoleInput.readValidated("Enter New Email Address: ",
+                            UserValidator::validateEmailFormat);
+                }
+            }
+        } catch (EmsException e) {
+            ErrorHandler.print(e);
         }
+    }
 
-        System.out.println("Current Name : " + existing.getName());
-        System.out.println("Current Email: " + existing.getEmail());
-
-        String newName = ConsoleInput.readNonEmptyString("Enter New Full Name: ");
-        String newEmail = ConsoleInput.readNonEmptyString("Enter New Email Address: ");
-        if (!ValidationUtil.isValidEmail(newEmail)) {
-            System.out.println(">> Error: Invalid email format. Email must contain '@'.");
-            return;
-        }
-
-        UserDTO updatedUser = new UserDTO(userId, newName, newEmail, existing.getRole());
-        boolean updated = userService.updateUser(updatedUser);
-        if (updated) {
-            System.out.println(">> SUCCESS: User profile updated successfully!");
-        } else {
-            System.out.println(">> FAILED: Could not update profile. Ensure inputs are valid.");
+    /**
+     * Safety net: an unexpected runtime error in one menu option is reported and logged,
+     * and the application returns to the main menu instead of terminating.
+     */
+    private static void safely(Runnable action) {
+        try {
+            action.run();
+        } catch (NoSuchElementException e) {
+            throw e; // input stream closed: let main() end the session
+        } catch (RuntimeException e) {
+            ErrorHandler.print(e);
         }
     }
 }

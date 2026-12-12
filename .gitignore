@@ -15,3 +15,6 @@ target/
 db.properties
 *.local.properties
 .env
+
+# Error logs (may contain technical details)
+logs/

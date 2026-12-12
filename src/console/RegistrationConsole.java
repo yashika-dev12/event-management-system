@@ -2,12 +2,14 @@ package console;
 
 import dto.AttendanceDTO;
 import dto.RegistrationDTO;
+import exception.EmsException;
+import exception.ErrorHandler;
 import service.RegistrationService;
+import validation.AttendanceValidator;
 
-import java.sql.SQLException;
 import java.util.List;
 
-// Console menu for Module 3: Registration & Attendance
+// Console menu for Module 3 & 4: Registration & Attendance
 // Main.java calls: new RegistrationConsole().showRegistrationMenu();
 public class RegistrationConsole {
 
@@ -37,7 +39,7 @@ public class RegistrationConsole {
             System.out.println("8. Return to Main Menu");
             System.out.println("====================================");
 
-            int choice = ConsoleInput.readPositiveInt("Enter your choice: ");
+            int choice = ConsoleInput.readMenuChoice("Enter your choice (1-8): ", 1, 8);
 
             try {
                 switch (choice) {
@@ -48,10 +50,12 @@ public class RegistrationConsole {
                         printRegistrations(service.getAllRegistrations());
                         break;
                     case 3:
-                        printRegistrations(service.getRegistrationsByEvent(ConsoleInput.readPositiveInt("Enter Event ID: ")));
+                        printRegistrations(service.getRegistrationsByEvent(
+                                ConsoleInput.readId("Enter Event ID: ", "event")));
                         break;
                     case 4:
-                        System.out.println(service.cancelRegistration(ConsoleInput.readPositiveInt("Enter Registration ID: ")));
+                        System.out.println(service.cancelRegistration(
+                                ConsoleInput.readId("Enter Registration ID: ", "registration")));
                         break;
                     case 5:
                         checkStatus();
@@ -67,39 +71,34 @@ public class RegistrationConsole {
                     default:
                         System.out.println("Invalid choice. Enter a number from 1 to 8.");
                 }
-            } catch (SQLException e) {
-                System.out.println("Database error: " + e.getMessage());
+            } catch (EmsException | RuntimeException e) {
+                ErrorHandler.print(e);
             }
         }
     }
 
-    private void register() throws SQLException {
-        int userId = ConsoleInput.readPositiveInt("Enter User ID: ");
-        int eventId = ConsoleInput.readPositiveInt("Enter Event ID: ");
+    private void register() throws EmsException {
+        int userId = ConsoleInput.readId("Enter User ID: ", "user");
+        int eventId = ConsoleInput.readId("Enter Event ID: ", "event");
         System.out.println(service.registerForEvent(userId, eventId));
     }
 
-    private void checkStatus() throws SQLException {
-        int userId = ConsoleInput.readPositiveInt("Enter User ID: ");
-        int eventId = ConsoleInput.readPositiveInt("Enter Event ID: ");
+    private void checkStatus() throws EmsException {
+        int userId = ConsoleInput.readId("Enter User ID: ", "user");
+        int eventId = ConsoleInput.readId("Enter Event ID: ", "event");
         System.out.println("Status: " + service.checkStatus(userId, eventId));
     }
 
-    private void markAttendance() throws SQLException {
-        int registrationId = ConsoleInput.readPositiveInt("Enter Registration ID: ");
-        String answer = ConsoleInput.readNonEmptyString("Present or Absent? (P/A): ").toUpperCase();
-
-        if (answer.equals("P")) {
-            System.out.println(service.markAttendance(registrationId, true));
-        } else if (answer.equals("A")) {
-            System.out.println(service.markAttendance(registrationId, false));
-        } else {
-            System.out.println("Please type P or A.");
-        }
+    private void markAttendance() throws EmsException {
+        int registrationId = ConsoleInput.readId("Enter Registration ID: ", "registration");
+        String answer = ConsoleInput.readValidated("Present or Absent? (P/A): ",
+                AttendanceValidator::validateStatusWithShorthand);
+        String status = AttendanceValidator.validateStatusWithShorthand(answer);
+        System.out.println(service.markAttendance(registrationId, status));
     }
 
-    private void viewAttendance() throws SQLException {
-        List<AttendanceDTO> list = service.getAttendanceByEvent(ConsoleInput.readPositiveInt("Enter Event ID: "));
+    private void viewAttendance() throws EmsException {
+        List<AttendanceDTO> list = service.getAttendanceByEvent(ConsoleInput.readId("Enter Event ID: ", "event"));
         if (list.isEmpty()) {
             System.out.println("No attendance marked for this event yet.");
         }

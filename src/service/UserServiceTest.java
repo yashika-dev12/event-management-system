@@ -1,36 +1,44 @@
 package service;
 
 import dto.UserDTO;
+import exception.EmsException;
+import exception.ErrorHandler;
 
+/**
+ * Manual smoke test for UserService (requires a running MySQL database).
+ */
 public class UserServiceTest {
 
     public static void main(String[] args) {
 
         UserService service = new UserService();
 
-        UserDTO user = new UserDTO(1, "Harshika",
-                "harshika@gmail.com", "PARTICIPANT");
+        try {
+            UserDTO user = new UserDTO(1, "Harshika",
+                    "harshika@gmail.com", "PARTICIPANT");
 
-        // Register
-        System.out.println("Registration: " +
-                service.registerUser(user, "12345"));
+            // Register
+            System.out.println("Registration: " +
+                    service.registerUser(user, "Hello12345"));
 
-        // Login
-        UserDTO loggedIn = service.login(
-                "harshika@gmail.com", "12345");
+            // Login
+            UserDTO loggedIn = service.login(
+                    "harshika@gmail.com", "Hello12345");
 
-        System.out.println("Login: " + (loggedIn != null));
+            System.out.println("Login: " + (loggedIn != null));
 
-        // View user
-        UserDTO viewed = service.viewUser(1);
+            // View user
+            if (loggedIn != null) {
+                UserDTO viewed = service.viewUser(loggedIn.getUserId());
+                System.out.println("Name: " + viewed.getName());
 
-        if (viewed != null) {
-            System.out.println("Name: " + viewed.getName());
+                // Update user
+                System.out.println("Update: " +
+                        service.updateUser(loggedIn.getUserId(), "Harshika Dhir",
+                                "harshika@gmail.com"));
+            }
+        } catch (EmsException e) {
+            ErrorHandler.print(e);
         }
-
-        // Update user
-        System.out.println("Update: " +
-                service.updateUser(1, "Harshika Dhir",
-                        "harshika@gmail.com"));
     }
 }

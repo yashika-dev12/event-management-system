@@ -171,6 +171,24 @@ public class EventDAO {
     }
 
     /**
+     * Checks whether a category with the given ID exists.
+     *
+     * @throws SQLException If a database access error occurs
+     */
+    public boolean categoryExists(int categoryId) throws SQLException {
+        String sql = "SELECT 1 FROM Categories WHERE category_id = ?";
+
+        try (Connection conn = DBConnection.getInstance().openConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, categoryId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /**
      * Helper method to map a ResultSet row to an Event domain object.
      *
      * @param rs The active ResultSet positioned at the current row

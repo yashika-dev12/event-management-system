@@ -102,7 +102,9 @@ public class DatabaseSetup {
             }
 
         } catch (SQLException e) {
-            System.out.println("[ERROR] Database connection failed: " + e.getMessage());
+            exception.ErrorLogger.log("Database startup verification", e);
+            System.out.println("[ERROR] " + exception.SqlExceptionTranslator.CONNECTION_MESSAGE);
+            System.out.println("        (Technical details were written to logs/ems-errors.log)");
             System.out.println();
             System.out.println("HINT: Please check the following:");
             System.out.println("  1. Is MySQL Server running?");
