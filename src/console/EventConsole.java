@@ -1,24 +1,23 @@
 package console;
 
-import model.Event;
+import dto.EventDTO;
 import service.EventService;
+import util.DateUtil;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Console user interface for Module 2: Event Management.
  * Provides a menu-driven console system for authorized Organizers and Admins.
- * 
- * Interacts with EventService for business logic and ConsoleInput for robust input handling.
+ *
+ * Interacts with EventService via EventDTO and ConsoleInput for robust input handling.
  */
 public class EventConsole {
 
     private final EventService eventService;
-    private static final DateTimeFormatter DISPLAY_DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     /**
      * Default constructor initializing with default EventService.
@@ -114,7 +113,7 @@ public class EventConsole {
             System.out.println("\n--- Event Summary to Confirm ---");
             System.out.println("Name         : " + name);
             System.out.println("Description  : " + description);
-            System.out.println("Date         : " + date.format(DISPLAY_DATE_FORMAT));
+            System.out.println("Date         : " + DateUtil.formatDate(date));
             System.out.println("Venue        : " + venue);
             System.out.println("Capacity     : " + capacity);
             System.out.println("Category ID  : " + categoryId);
@@ -128,7 +127,7 @@ public class EventConsole {
                 return;
             }
 
-            Event newEvent = new Event(organizerId, categoryId, name, description, date, venue, capacity, status);
+            EventDTO newEvent = new EventDTO(organizerId, categoryId, name, description, date, venue, capacity, status);
             boolean success = eventService.createEvent(newEvent);
 
             if (success) {
@@ -137,12 +136,8 @@ public class EventConsole {
                 System.out.println(">> FAILED: Could not create event. Please check inputs and try again.");
             }
 
-        } catch (IllegalArgumentException e) {
-            System.out.println(">> Validation Error: " + e.getMessage());
-        } catch (SQLException e) {
-            System.out.println(">> Database Error: " + e.getMessage());
         } catch (Exception e) {
-            System.out.println(">> Unexpected Error: " + e.getMessage());
+            handleException(e, ">> Database Error: ");
         }
     }
 
@@ -156,7 +151,7 @@ public class EventConsole {
         System.out.println("-----------------------------------------------------------------------------------------------------------------");
 
         try {
-            List<Event> events = eventService.viewAllEvents();
+            List<EventDTO> events = eventService.viewAllEvents();
 
             if (events == null || events.isEmpty()) {
                 System.out.println(">> No events found in the system.");
@@ -169,11 +164,8 @@ public class EventConsole {
             System.out.println("-------+---------------------------+--------------+----------------------+------------+----------+-----------");
 
             // Print rows
-            for (Event e : events) {
-                String formattedDate = (e.getEventDate() != null)
-                        ? e.getEventDate().format(DISPLAY_DATE_FORMAT)
-                        : "N/A";
-
+            for (EventDTO e : events) {
+                String formattedDate = DateUtil.formatDate(e.getEventDate());
                 String truncatedName = truncate(e.getEventName(), 25);
                 String truncatedVenue = truncate(e.getVenue(), 20);
 
@@ -189,10 +181,8 @@ public class EventConsole {
             System.out.println("-----------------------------------------------------------------------------------------------------------------");
             System.out.println("Total Events: " + events.size());
 
-        } catch (SQLException e) {
-            System.out.println(">> Database Error: Unable to retrieve events. " + e.getMessage());
         } catch (Exception e) {
-            System.out.println(">> Unexpected Error: " + e.getMessage());
+            handleException(e, ">> Database Error: Unable to retrieve events. ");
         }
     }
 
@@ -208,7 +198,7 @@ public class EventConsole {
         int eventId = ConsoleInput.readValidEventId("Enter Event ID to search: ");
 
         try {
-            Event event = eventService.getEventById(eventId);
+            EventDTO event = eventService.getEventById(eventId);
 
             if (event == null) {
                 System.out.println(">> No event found with ID: " + eventId);
@@ -217,12 +207,8 @@ public class EventConsole {
 
             displayEventCard(event);
 
-        } catch (IllegalArgumentException e) {
-            System.out.println(">> Validation Error: " + e.getMessage());
-        } catch (SQLException e) {
-            System.out.println(">> Database Error: " + e.getMessage());
         } catch (Exception e) {
-            System.out.println(">> Unexpected Error: " + e.getMessage());
+            handleException(e, ">> Database Error: ");
         }
     }
 
@@ -238,7 +224,7 @@ public class EventConsole {
         int eventId = ConsoleInput.readValidEventId("Enter Event ID to update: ");
 
         try {
-            Event event = eventService.getEventById(eventId);
+            EventDTO event = eventService.getEventById(eventId);
 
             if (event == null) {
                 System.out.println(">> No event found with ID: " + eventId);
@@ -316,12 +302,8 @@ public class EventConsole {
                 System.out.println(">> FAILED: Could not update event. Record may not exist.");
             }
 
-        } catch (IllegalArgumentException e) {
-            System.out.println(">> Validation Error: " + e.getMessage());
-        } catch (SQLException e) {
-            System.out.println(">> Database Error: " + e.getMessage());
         } catch (Exception e) {
-            System.out.println(">> Unexpected Error: " + e.getMessage());
+            handleException(e, ">> Database Error: ");
         }
     }
 
@@ -337,7 +319,7 @@ public class EventConsole {
         int eventId = ConsoleInput.readValidEventId("Enter Event ID to delete: ");
 
         try {
-            Event event = eventService.getEventById(eventId);
+            EventDTO event = eventService.getEventById(eventId);
 
             if (event == null) {
                 System.out.println(">> No event found with ID: " + eventId);
@@ -363,13 +345,9 @@ public class EventConsole {
                 System.out.println(">> FAILED: Event could not be deleted (Record may have already been removed).");
             }
 
-        } catch (IllegalArgumentException e) {
-            System.out.println(">> Validation Error: " + e.getMessage());
-        } catch (SQLException e) {
-            // Handled specifically for foreign key violations in EventService
-            System.out.println(">> Deletion Blocked: " + e.getMessage());
         } catch (Exception e) {
-            System.out.println(">> Unexpected Error: " + e.getMessage());
+            // Handled specifically for foreign key violations in EventService
+            handleException(e, ">> Deletion Blocked: ");
         }
     }
 
@@ -399,10 +377,8 @@ public class EventConsole {
             System.out.println("------------------------------------");
             System.out.println("Total Categories: " + categories.size());
 
-        } catch (SQLException e) {
-            System.out.println(">> Database Error: Unable to fetch categories. " + e.getMessage());
         } catch (Exception e) {
-            System.out.println(">> Unexpected Error: " + e.getMessage());
+            handleException(e, ">> Database Error: Unable to fetch categories. ");
         }
     }
 
@@ -413,10 +389,8 @@ public class EventConsole {
     /**
      * Prints full details of an event in a formatted card view.
      */
-    private void displayEventCard(Event event) {
-        String formattedDate = (event.getEventDate() != null)
-                ? event.getEventDate().format(DISPLAY_DATE_FORMAT)
-                : "N/A";
+    private void displayEventCard(EventDTO event) {
+        String formattedDate = DateUtil.formatDate(event.getEventDate());
 
         System.out.println("==============================================");
         System.out.println("               EVENT DETAILS                  ");
@@ -431,6 +405,19 @@ public class EventConsole {
         System.out.printf("  Organizer ID   : %d%n", event.getOrganizerId());
         System.out.printf("  Status         : %s%n", event.getStatus());
         System.out.println("==============================================");
+    }
+
+    /**
+     * Centralized exception message printer to avoid repeated catch blocks across handlers.
+     */
+    private void handleException(Exception e, String sqlPrefix) {
+        if (e instanceof IllegalArgumentException) {
+            System.out.println(">> Validation Error: " + e.getMessage());
+        } else if (e instanceof SQLException) {
+            System.out.println(sqlPrefix + e.getMessage());
+        } else {
+            System.out.println(">> Unexpected Error: " + e.getMessage());
+        }
     }
 
     /**

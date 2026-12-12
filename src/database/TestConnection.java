@@ -20,7 +20,7 @@ public class TestConnection {
         System.out.println("Testing JDBC connection to event_management database...");
         System.out.println("----------------------------------------------------------");
 
-        try (Connection connection = DBConnection.getConnection()) {
+        try (Connection connection = DBConnection.getInstance().openConnection()) {
 
             if (connection != null && !connection.isClosed()) {
                 System.out.println("SUCCESS: Connected to MySQL database!");

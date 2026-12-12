@@ -6,7 +6,7 @@ echo ========================================================
 echo   Compiling Event Management Module (Module 2)...
 echo ========================================================
 
-javac model\Event.java database\DBConnection.java dao\EventDAO.java service\EventService.java console\ConsoleInput.java console\EventConsole.java test\MockTestRunner.java
+javac util\ValidationUtil.java util\DateUtil.java dto\EventDTO.java model\Event.java database\DBConnection.java dao\EventDAO.java service\EventService.java console\ConsoleInput.java console\EventConsole.java test\MockTestRunner.java
 
 if %errorlevel% neq 0 (
     echo.

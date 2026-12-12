@@ -19,7 +19,7 @@ public class RegistrationDAO {
     // Saves a new registration and returns its new ID (or -1 if it failed)
     public int addRegistration(Registration r) throws SQLException {
         String sql = "INSERT INTO Registrations (user_id, event_id, registration_date, status) VALUES (?, ?, ?, ?)";
-        try (Connection con = DBConnection.getConnection();
+        try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, r.getUserId());
             ps.setInt(2, r.getEventId());
@@ -27,9 +27,10 @@ public class RegistrationDAO {
             ps.setString(4, r.getStatus());
             ps.executeUpdate();
 
-            ResultSet keys = ps.getGeneratedKeys();
-            if (keys.next()) {
-                return keys.getInt(1);
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
             }
         }
         return -1;
@@ -39,9 +40,9 @@ public class RegistrationDAO {
     public List<Registration> getAllRegistrations() throws SQLException {
         String sql = "SELECT * FROM Registrations ORDER BY registration_id";
         List<Registration> list = new ArrayList<>();
-        try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ResultSet rs = ps.executeQuery();
+        try (Connection con = DBConnection.getInstance().openConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 list.add(readRegistration(rs));
             }
@@ -53,12 +54,13 @@ public class RegistrationDAO {
     public List<Registration> getRegistrationsByEvent(int eventId) throws SQLException {
         String sql = "SELECT * FROM Registrations WHERE event_id = ? ORDER BY registration_id";
         List<Registration> list = new ArrayList<>();
-        try (Connection con = DBConnection.getConnection();
+        try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, eventId);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                list.add(readRegistration(rs));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(readRegistration(rs));
+                }
             }
         }
         return list;
@@ -67,12 +69,13 @@ public class RegistrationDAO {
     // Finds a registration by its ID (null if not found)
     public Registration getRegistrationById(int registrationId) throws SQLException {
         String sql = "SELECT * FROM Registrations WHERE registration_id = ?";
-        try (Connection con = DBConnection.getConnection();
+        try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, registrationId);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                return readRegistration(rs);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return readRegistration(rs);
+                }
             }
         }
         return null;
@@ -81,13 +84,14 @@ public class RegistrationDAO {
     // Finds the registration of a user for an event (null if not found)
     public Registration getRegistration(int userId, int eventId) throws SQLException {
         String sql = "SELECT * FROM Registrations WHERE user_id = ? AND event_id = ?";
-        try (Connection con = DBConnection.getConnection();
+        try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, userId);
             ps.setInt(2, eventId);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                return readRegistration(rs);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return readRegistration(rs);
+                }
             }
         }
         return null;
@@ -96,7 +100,7 @@ public class RegistrationDAO {
     // Changes the status of a registration (REGISTERED / CANCELLED)
     public boolean updateStatus(int registrationId, String status) throws SQLException {
         String sql = "UPDATE Registrations SET status = ? WHERE registration_id = ?";
-        try (Connection con = DBConnection.getConnection();
+        try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, status);
             ps.setInt(2, registrationId);
@@ -108,7 +112,7 @@ public class RegistrationDAO {
     public boolean markAttendance(Attendance a) throws SQLException {
         String sql = "INSERT INTO Attendance (registration_id, status) VALUES (?, ?) "
                    + "AS new_val ON DUPLICATE KEY UPDATE status = new_val.status";
-        try (Connection con = DBConnection.getConnection();
+        try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, a.getRegistrationId());
             ps.setString(2, a.getStatus());
@@ -122,16 +126,13 @@ public class RegistrationDAO {
                    + "JOIN Registrations r ON a.registration_id = r.registration_id "
                    + "WHERE r.event_id = ? ORDER BY a.registration_id";
         List<Attendance> list = new ArrayList<>();
-        try (Connection con = DBConnection.getConnection();
+        try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, eventId);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                Attendance a = new Attendance();
-                a.setAttendanceId(rs.getInt("attendance_id"));
-                a.setRegistrationId(rs.getInt("registration_id"));
-                a.setStatus(rs.getString("status"));
-                list.add(a);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(readAttendance(rs));
+                }
             }
         }
         return list;
@@ -143,8 +144,20 @@ public class RegistrationDAO {
         r.setRegistrationId(rs.getInt("registration_id"));
         r.setUserId(rs.getInt("user_id"));
         r.setEventId(rs.getInt("event_id"));
-        r.setRegistrationDate(rs.getDate("registration_date").toLocalDate());
+        Date regDate = rs.getDate("registration_date");
+        if (regDate != null) {
+            r.setRegistrationDate(regDate.toLocalDate());
+        }
         r.setStatus(rs.getString("status"));
         return r;
+    }
+
+    // Helper: turns one row of the result into an Attendance object
+    private Attendance readAttendance(ResultSet rs) throws SQLException {
+        Attendance a = new Attendance();
+        a.setAttendanceId(rs.getInt("attendance_id"));
+        a.setRegistrationId(rs.getInt("registration_id"));
+        a.setStatus(rs.getString("status"));
+        return a;
     }
 }

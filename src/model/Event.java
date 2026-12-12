@@ -1,7 +1,8 @@
 package model;
 
+import util.DateUtil;
+
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 
 /**
  * Model class representing an Event in the Event Management System.
@@ -20,9 +21,6 @@ public class Event {
     private String venue;
     private int capacity;
     private String status;
-
-    // Default formatter for displaying dates in DD-MM-YYYY format
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     /**
      * Default constructor.
@@ -159,11 +157,10 @@ public class Event {
      */
     @Override
     public String toString() {
-        String formattedDate = (eventDate != null) ? eventDate.format(DATE_FORMATTER) : "N/A";
         return "Event [" +
                 "ID=" + eventId +
                 ", Name='" + eventName + '\'' +
-                ", Date=" + formattedDate +
+                ", Date=" + DateUtil.formatDate(eventDate) +
                 ", Venue='" + venue + '\'' +
                 ", Capacity=" + capacity +
                 ", CategoryId=" + categoryId +

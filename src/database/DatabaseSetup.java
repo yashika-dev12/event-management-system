@@ -45,7 +45,7 @@ public class DatabaseSetup {
         System.out.println("       DATABASE INTEGRATION VERIFICATION          ");
         System.out.println("==================================================");
 
-        try (Connection conn = DBConnection.getConnection()) {
+        try (Connection conn = DBConnection.getInstance().openConnection()) {
             if (conn == null || conn.isClosed()) {
                 System.out.println("[ERROR] Failed to establish database connection.");
                 return false;
