@@ -114,3 +114,37 @@ This project is collaboratively developed using Git and GitHub, with individual 
 **Language:** Java  
 **Database:** MySQL  
 **Development Approach:** Console-Based Application with JDBC Integration
+
+
+---
+
+## Swing GUI & Updated Architecture
+
+### Running the Applications
+Compile all sources into `out/`:
+```powershell
+$files = Get-ChildItem -Path src -Filter *.java -Recurse | ForEach-Object { $_.FullName }
+javac -d out -cp "lib/*" $files
+```
+
+- **Swing GUI**:
+  ```powershell
+  java -cp "out;lib/*" gui.EMSApplication
+  ```
+- **Console Application**:
+  ```powershell
+  java -cp "out;lib/*" Main
+  ```
+
+### Key Features
+- **Security**: Salted `PBKDF2WithHmacSHA256` password hashing (`security.PasswordHasher`) with transparent legacy plain-text upgrade on login, plus role-based access control (`security.AccessControl`, `security.Session`).
+- **Sorting**: `EventDTO` implements `Comparable<EventDTO>` (default date order) and `util.EventComparators` provides reusable `BY_DATE`, `BY_NAME`, and `BY_CAPACITY` comparators integrated into `EventService` and `EventManagementPanel`.
+- **GUI Screens**: `LoginPanel`, `DashboardPanel`, `UserManagementPanel`, `EventManagementPanel`, and `RegistrationAttendancePanel` using `SwingWorker` for non-blocking JDBC operations.
+
+### Running Tests
+```powershell
+java -cp "out;lib/*" test.ValidationTestRunner
+java -cp "out;lib/*" test.SortingTestRunner
+java -cp "out;lib/*" test.PasswordSecurityTestRunner
+java -cp "out;lib/*" test.RealDbIntegrationTest
+```

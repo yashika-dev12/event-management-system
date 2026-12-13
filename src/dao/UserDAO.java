@@ -2,6 +2,7 @@ package dao;
 
 import database.DBConnection;
 import model.User;
+import security.PasswordHasher;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -31,21 +32,39 @@ public class UserDAO {
     }
 
     public User loginUser(String email, String password) throws SQLException {
-        String query = "SELECT * FROM users WHERE email = ? AND password = ?";
+        String query = "SELECT * FROM users WHERE email = ?";
 
         try (Connection con = DBConnection.getInstance().openConnection();
              PreparedStatement ps = con.prepareStatement(query)) {
 
             ps.setString(1, email);
-            ps.setString(2, password);
 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return extractUserFromResultSet(rs);
+                    User user = extractUserFromResultSet(rs);
+                    String stored = user.getPassword();
+                    if (!PasswordHasher.verify(password, stored)) {
+                        return null;
+                    }
+                    if (!PasswordHasher.isHashed(stored)) {
+                        String upgraded = PasswordHasher.hash(password);
+                        upgradePasswordHash(con, user.getUserId(), upgraded);
+                        user.setPassword(upgraded);
+                    }
+                    return user;
                 }
             }
         }
         return null;
+    }
+
+    private void upgradePasswordHash(Connection con, int userId, String hashedPassword) throws SQLException {
+        String update = "UPDATE users SET password = ? WHERE user_id = ?";
+        try (PreparedStatement ps = con.prepareStatement(update)) {
+            ps.setString(1, hashedPassword);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        }
     }
 
     public User viewUser(int userId) throws SQLException {

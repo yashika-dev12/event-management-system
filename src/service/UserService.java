@@ -8,6 +8,7 @@ import exception.ResourceNotFoundException;
 import exception.SqlExceptionTranslator;
 import exception.ValidationException;
 import model.User;
+import security.PasswordHasher;
 import validation.UserValidator;
 import validation.Validator;
 
@@ -50,8 +51,10 @@ public class UserService {
 
         validator.requireUniqueEmail(email, 0);
 
+        String hashedPassword = PasswordHasher.hash(password);
+
         try {
-            return userDAO.registerUser(new User(userDTO.getUserId(), name, email, password, role));
+            return userDAO.registerUser(new User(userDTO.getUserId(), name, email, hashedPassword, role));
         } catch (SQLException e) {
             // Race condition: another session may have inserted the same email after our check.
             if (SqlExceptionTranslator.isDuplicateKey(e)) {

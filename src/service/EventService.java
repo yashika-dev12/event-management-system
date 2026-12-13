@@ -17,6 +17,7 @@ import validation.Validator;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -89,6 +90,13 @@ public class EventService {
         } catch (SQLException e) {
             throw SqlExceptionTranslator.translate(e, "Listing events");
         }
+    }
+
+    /**
+     * Retrieves all events sorted using the given comparator (or natural date order if null).
+     */
+    public List<EventDTO> viewAllEventsSorted(Comparator<EventDTO> comparator) throws EmsException {
+        return util.EventComparators.sorted(viewAllEvents(), comparator);
     }
 
     /**

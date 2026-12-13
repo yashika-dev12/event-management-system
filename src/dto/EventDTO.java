@@ -3,12 +3,14 @@ package dto;
 import util.DateUtil;
 
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.Objects;
 
 /**
  * Data Transfer Object for transferring Event data between
  * the Console layer (EventConsole) and Service layer (EventService).
  */
-public class EventDTO {
+public class EventDTO implements Comparable<EventDTO> {
 
     private int eventId;
     private int organizerId;
@@ -94,6 +96,16 @@ public class EventDTO {
 
     public void setEventDate(LocalDate eventDate) {
         this.eventDate = eventDate;
+    }
+
+    @Override
+    public int compareTo(EventDTO other) {
+        Objects.requireNonNull(other, "Cannot compare EventDTO to null");
+        int dateCmp = Comparator.nullsLast(LocalDate::compareTo).compare(this.eventDate, other.eventDate);
+        if (dateCmp != 0) {
+            return dateCmp;
+        }
+        return Integer.compare(this.eventId, other.eventId);
     }
 
     public String getVenue() {
