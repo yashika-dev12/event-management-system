@@ -115,6 +115,29 @@ public class RegistrationService {
         }
     }
 
+    public List<RegistrationDTO> getRegistrationsByUser(int userId) throws EmsException {
+        try {
+            return toRegistrationDTOList(dao.getRegistrationsByUser(userId));
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Listing registrations for user " + userId);
+        }
+    }
+
+    // Used to check who owns a registration before cancelling or marking it
+    public RegistrationDTO getRegistrationById(int registrationId) throws EmsException {
+        RegistrationValidator.validateRegistrationId(registrationId);
+        try {
+            Registration r = dao.getRegistrationById(registrationId);
+            if (r == null) {
+                throw new ResourceNotFoundException("Registration not found. Please enter a valid registration ID.");
+            }
+            return new RegistrationDTO(r.getRegistrationId(), r.getUserId(), r.getEventId(),
+                    r.getRegistrationDate(), r.getStatus());
+        } catch (SQLException e) {
+            throw SqlExceptionTranslator.translate(e, "Finding registration " + registrationId);
+        }
+    }
+
     // Cancels a registration
     public String cancelRegistration(int registrationId) throws EmsException {
         RegistrationValidator.validateRegistrationId(registrationId);

@@ -50,6 +50,22 @@ public class RegistrationDAO {
         return list;
     }
 
+    // Returns all registrations of one user
+    public List<Registration> getRegistrationsByUser(int userId) throws SQLException {
+        String sql = "SELECT * FROM Registrations WHERE user_id = ? ORDER BY registration_id";
+        List<Registration> list = new ArrayList<>();
+        try (Connection con = DBConnection.getInstance().openConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(readRegistration(rs));
+                }
+            }
+        }
+        return list;
+    }
+
     // Returns all registrations for one event
     public List<Registration> getRegistrationsByEvent(int eventId) throws SQLException {
         String sql = "SELECT * FROM Registrations WHERE event_id = ? ORDER BY registration_id";

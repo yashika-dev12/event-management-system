@@ -3,12 +3,16 @@ import console.EventConsole;
 import console.RegistrationConsole;
 import database.DatabaseSetup;
 import dto.UserDTO;
+import security.AccessControl;
+import security.Session;
 import service.UserService;
 import exception.DuplicateEmailException;
 import exception.EmsException;
 import exception.ErrorHandler;
 import validation.UserValidator;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 /**
@@ -54,37 +58,59 @@ public class Main {
 
         System.out.println("\n>> Database verified successfully. Launching application...");
 
-        // 2. Main menu loop
+        // 2. Nobody can use the system without logging in
         boolean running = true;
         while (running) {
-            System.out.println();
-            System.out.println("==================================================");
-            System.out.println("                    MAIN MENU                     ");
-            System.out.println("==================================================");
-            System.out.println("1. User Management");
-            System.out.println("2. Event Management");
-            System.out.println("3. Registration & Attendance");
-            System.out.println("4. Exit");
-            System.out.println("==================================================");
-
-            int choice = ConsoleInput.readMenuChoice("Enter your choice (1-4): ", 1, 4);
-
-            switch (choice) {
-                case 1:
-                    safely(Main::showUserMenu);
-                    break;
-                case 2:
-                    safely(eventConsole::showEventMenu);
-                    break;
-                case 3:
-                    safely(registrationConsole::showRegistrationMenu);
-                    break;
-                case 4:
-                    System.out.println();
-                    System.out.println("Thank you for using the Event Management System. Goodbye!");
-                    running = false;
-                    break;
+            if (Session.isLoggedIn()) {
+                showMainMenu();
+            } else {
+                running = showStartMenu();
             }
+        }
+    }
+
+    /** Login / sign-up screen. Returns false when the user chooses to exit. */
+    private static boolean showStartMenu() {
+        System.out.println();
+        System.out.println("====================================");
+        System.out.println("               WELCOME              ");
+        System.out.println("====================================");
+
+        switch (ConsoleInput.readOption(List.of("Login", "Sign Up", "Exit"))) {
+            case "Login":
+                handleLoginUser();
+                return true;
+            case "Sign Up":
+                handleRegisterUser();
+                return true;
+            default:
+                System.out.println("\nThank you for using the Event Management System. Goodbye!");
+                return false;
+        }
+    }
+
+    private static void showMainMenu() {
+        System.out.println();
+        System.out.println("==================================================");
+        System.out.println("        MAIN MENU  (logged in as " + Session.getRole() + ")");
+        System.out.println("==================================================");
+
+        List<String> options = List.of("User Management", "Event Management",
+                "Registration & Attendance", "Logout");
+
+        switch (ConsoleInput.readOption(options)) {
+            case "User Management":
+                safely(Main::showUserMenu);
+                break;
+            case "Event Management":
+                safely(eventConsole::showEventMenu);
+                break;
+            case "Registration & Attendance":
+                safely(registrationConsole::showRegistrationMenu);
+                break;
+            default:
+                Session.logout();
+                System.out.println(">> You have been logged out.");
         }
     }
 
@@ -93,39 +119,42 @@ public class Main {
     // =========================================================================
 
     private static void showUserMenu() {
-        boolean returnToMain = false;
-        while (!returnToMain) {
+        while (true) {
             System.out.println();
             System.out.println("====================================");
             System.out.println("          USER MANAGEMENT           ");
             System.out.println("====================================");
-            System.out.println("1. Register New User");
-            System.out.println("2. User Login");
-            System.out.println("3. View User Profile");
-            System.out.println("4. Update User Profile");
-            System.out.println("5. Return to Main Menu");
-            System.out.println("====================================");
 
-            int choice = ConsoleInput.readMenuChoice("Enter your choice (1-5): ", 1, 5);
+            List<String> options = new ArrayList<>();
+            if (AccessControl.isAdmin()) {
+                options.add("Register New User");
+            }
+            options.add("View User Profile");
+            options.add("Update User Profile");
+            options.add("Return to Main Menu");
 
-            switch (choice) {
-                case 1:
+            switch (ConsoleInput.readOption(options)) {
+                case "Register New User":
                     handleRegisterUser();
                     break;
-                case 2:
-                    handleLoginUser();
-                    break;
-                case 3:
+                case "View User Profile":
                     handleViewUser();
                     break;
-                case 4:
+                case "Update User Profile":
                     handleUpdateUser();
                     break;
-                case 5:
-                    returnToMain = true;
-                    break;
+                default:
+                    return;
             }
         }
+    }
+
+    // Admin can pick any user; everyone else gets their own profile
+    private static int chooseProfileId(String prompt) {
+        if (AccessControl.isAdmin()) {
+            return ConsoleInput.readId(prompt, "user");
+        }
+        return Session.getUserId();
     }
 
     private static void handleRegisterUser() {
@@ -140,23 +169,13 @@ public class Main {
             String password = ConsoleInput.readValidated("Enter Password (min 8 chars, letters and numbers): ",
                     UserValidator::validatePassword);
 
-            System.out.println("Select User Role:");
-            System.out.println("1. PARTICIPANT");
-            System.out.println("2. ORGANISER");
-            System.out.println("3. ADMIN");
-            int roleChoice = ConsoleInput.readMenuChoice("Select Role (1-3): ", 1, 3);
-            String role;
-            switch (roleChoice) {
-                case 1:
-                    role = "PARTICIPANT";
-                    break;
-                case 2:
-                    role = "ORGANISER";
-                    break;
-                default:
-                    role = "ADMIN";
-                    break;
+            // Only an admin is offered the ADMIN role
+            List<String> roles = new ArrayList<>(List.of("PARTICIPANT", "ORGANISER"));
+            if (AccessControl.isAdmin()) {
+                roles.add("ADMIN");
             }
+            System.out.println("Select User Role:");
+            String role = ConsoleInput.readOption(roles);
 
             while (true) {
                 try {
@@ -188,6 +207,7 @@ public class Main {
             UserDTO user = userService.login(email, password);
 
             if (user != null) {
+                Session.login(user);
                 System.out.println(">> SUCCESS: Login successful! Welcome, " + user.getName() + ".");
                 System.out.println("   User ID : " + user.getUserId());
                 System.out.println("   Email   : " + user.getEmail());
@@ -205,7 +225,7 @@ public class Main {
         System.out.println("         VIEW USER PROFILE          ");
         System.out.println("------------------------------------");
 
-        int userId = ConsoleInput.readId("Enter User ID: ", "user");
+        int userId = chooseProfileId("Enter User ID: ");
         try {
             UserDTO user = userService.viewUser(userId);
             System.out.println("------------------------------------");
@@ -224,7 +244,7 @@ public class Main {
         System.out.println("        UPDATE USER PROFILE         ");
         System.out.println("------------------------------------");
 
-        int userId = ConsoleInput.readId("Enter User ID to Update: ", "user");
+        int userId = chooseProfileId("Enter User ID to Update: ");
 
         try {
             UserDTO existing = userService.viewUser(userId);

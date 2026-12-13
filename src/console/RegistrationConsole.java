@@ -4,9 +4,13 @@ import dto.AttendanceDTO;
 import dto.RegistrationDTO;
 import exception.EmsException;
 import exception.ErrorHandler;
+import security.AccessControl;
+import security.Session;
+import service.EventService;
 import service.RegistrationService;
 import validation.AttendanceValidator;
 
+import java.util.ArrayList;
 import java.util.List;
 
 // Console menu for Module 3 & 4: Registration & Attendance
@@ -14,6 +18,7 @@ import java.util.List;
 public class RegistrationConsole {
 
     private final RegistrationService service;
+    private final EventService eventService = new EventService();
 
     public RegistrationConsole() {
         this.service = new RegistrationService();
@@ -24,52 +29,45 @@ public class RegistrationConsole {
     }
 
     public void showRegistrationMenu() {
+        if (!Session.isLoggedIn()) {
+            System.out.println(">> Please log in first (run Main).");
+            return;
+        }
+
         while (true) {
             System.out.println();
             System.out.println("====================================");
             System.out.println("     REGISTRATION & ATTENDANCE      ");
             System.out.println("====================================");
-            System.out.println("1. Register for an Event");
-            System.out.println("2. View All Registrations");
-            System.out.println("3. View Registrations for an Event");
-            System.out.println("4. Cancel a Registration");
-            System.out.println("5. Check Registration Status");
-            System.out.println("6. Mark Attendance");
-            System.out.println("7. View Attendance for an Event");
-            System.out.println("8. Return to Main Menu");
-            System.out.println("====================================");
-
-            int choice = ConsoleInput.readMenuChoice("Enter your choice (1-8): ", 1, 8);
 
             try {
-                switch (choice) {
-                    case 1:
+                switch (ConsoleInput.readOption(menuForRole())) {
+                    case "Register for an Event":
                         register();
                         break;
-                    case 2:
+                    case "View All Registrations":
                         printRegistrations(service.getAllRegistrations());
                         break;
-                    case 3:
-                        printRegistrations(service.getRegistrationsByEvent(
-                                ConsoleInput.readId("Enter Event ID: ", "event")));
+                    case "View My Registrations":
+                        printRegistrations(service.getRegistrationsByUser(Session.getUserId()));
                         break;
-                    case 4:
-                        System.out.println(service.cancelRegistration(
-                                ConsoleInput.readId("Enter Registration ID: ", "registration")));
+                    case "View Registrations for an Event":
+                        viewEventRegistrations();
                         break;
-                    case 5:
+                    case "Cancel a Registration":
+                        cancel();
+                        break;
+                    case "Check Registration Status":
                         checkStatus();
                         break;
-                    case 6:
+                    case "Mark Attendance":
                         markAttendance();
                         break;
-                    case 7:
+                    case "View Attendance for an Event":
                         viewAttendance();
                         break;
-                    case 8:
-                        return;
                     default:
-                        System.out.println("Invalid choice. Enter a number from 1 to 8.");
+                        return;
                 }
             } catch (EmsException | RuntimeException e) {
                 ErrorHandler.print(e);
@@ -77,20 +75,87 @@ public class RegistrationConsole {
         }
     }
 
+    // Each role gets its own list of options
+    private List<String> menuForRole() {
+        List<String> options = new ArrayList<>();
+        if (AccessControl.isAdmin()) {
+            options.add("Register for an Event");
+            options.add("View All Registrations");
+            options.add("View Registrations for an Event");
+            options.add("Cancel a Registration");
+            options.add("Check Registration Status");
+            options.add("Mark Attendance");
+            options.add("View Attendance for an Event");
+        } else if (AccessControl.isOrganiser()) {
+            options.add("View Registrations for an Event");
+            options.add("Check Registration Status");
+            options.add("Mark Attendance");
+            options.add("View Attendance for an Event");
+        } else if (AccessControl.isParticipant()) {
+            options.add("Register for an Event");
+            options.add("View My Registrations");
+            options.add("Cancel a Registration");
+            options.add("Check Registration Status");
+        }
+        options.add("Return to Main Menu");
+        return options;
+    }
+
+    // Admin types a user ID; a participant is always themselves
+    private int chooseUserId() {
+        if (AccessControl.isParticipant()) {
+            return Session.getUserId();
+        }
+        return ConsoleInput.readId("Enter User ID: ", "user");
+    }
+
+    // True if the logged-in user is the admin or the organiser of this event
+    private boolean canManage(int eventId) throws EmsException {
+        if (AccessControl.canManageEvent(eventService.getEventById(eventId).getOrganizerId())) {
+            return true;
+        }
+        System.out.println(">> Access denied: this is not your event.");
+        return false;
+    }
+
     private void register() throws EmsException {
-        int userId = ConsoleInput.readId("Enter User ID: ", "user");
+        int userId = chooseUserId();
         int eventId = ConsoleInput.readId("Enter Event ID: ", "event");
         System.out.println(service.registerForEvent(userId, eventId));
     }
 
+    private void cancel() throws EmsException {
+        int registrationId = ConsoleInput.readId("Enter Registration ID: ", "registration");
+        RegistrationDTO registration = service.getRegistrationById(registrationId);
+        if (!AccessControl.canRegisterOrCancel(registration.getUserId())) {
+            System.out.println(">> Access denied: you can only cancel your own registrations.");
+            return;
+        }
+        System.out.println(service.cancelRegistration(registrationId));
+    }
+
     private void checkStatus() throws EmsException {
-        int userId = ConsoleInput.readId("Enter User ID: ", "user");
+        int userId = chooseUserId();
         int eventId = ConsoleInput.readId("Enter Event ID: ", "event");
+        // A participant is only ever checking their own status
+        if (!AccessControl.isParticipant() && !canManage(eventId)) {
+            return;
+        }
         System.out.println("Status: " + service.checkStatus(userId, eventId));
+    }
+
+    private void viewEventRegistrations() throws EmsException {
+        int eventId = ConsoleInput.readId("Enter Event ID: ", "event");
+        if (canManage(eventId)) {
+            printRegistrations(service.getRegistrationsByEvent(eventId));
+        }
     }
 
     private void markAttendance() throws EmsException {
         int registrationId = ConsoleInput.readId("Enter Registration ID: ", "registration");
+        if (!canManage(service.getRegistrationById(registrationId).getEventId())) {
+            return;
+        }
         String answer = ConsoleInput.readValidated("Present or Absent? (P/A): ",
                 AttendanceValidator::validateStatusWithShorthand);
         String status = AttendanceValidator.validateStatusWithShorthand(answer);
@@ -98,7 +163,11 @@ public class RegistrationConsole {
     }
 
     private void viewAttendance() throws EmsException {
-        List<AttendanceDTO> list = service.getAttendanceByEvent(ConsoleInput.readId("Enter Event ID: ", "event"));
+        int eventId = ConsoleInput.readId("Enter Event ID: ", "event");
+        if (!canManage(eventId)) {
+            return;
+        }
+        List<AttendanceDTO> list = service.getAttendanceByEvent(eventId);
         if (list.isEmpty()) {
             System.out.println("No attendance marked for this event yet.");
         }

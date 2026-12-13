@@ -6,6 +6,7 @@ import exception.ValidationException;
 import validation.Validator;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Scanner;
 
 /**
@@ -197,6 +198,19 @@ public class ConsoleInput {
                 System.out.println(">> Error: Invalid choice. Please enter a valid number.");
             }
         }
+    }
+
+    /**
+     * Prints a numbered menu and returns the text of the chosen option.
+     * Used so that each role can be shown only its own options.
+     */
+    public static String readOption(List<String> options) {
+        for (int i = 0; i < options.size(); i++) {
+            System.out.println((i + 1) + ". " + options.get(i));
+        }
+        System.out.println("====================================");
+        int choice = readMenuChoice("Enter your choice (1-" + options.size() + "): ", 1, options.size());
+        return options.get(choice - 1);
     }
 
     /**

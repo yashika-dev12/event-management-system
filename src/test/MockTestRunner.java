@@ -1,6 +1,8 @@
 package test;
 
 import console.EventConsole;
+import dto.UserDTO;
+import security.Session;
 import dao.EventDAO;
 import model.Event;
 import service.EventService;
@@ -38,6 +40,7 @@ public class MockTestRunner {
         EventConsole console = new EventConsole(mockService);
 
         // 4. Run the interactive console menu
+        Session.login(new UserDTO(1, "Test Admin", "admin@example.com", "ADMIN"));
         console.showEventMenu();
     }
 

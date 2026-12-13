@@ -1,12 +1,15 @@
 package console;
 
 import dto.EventDTO;
+import security.AccessControl;
+import security.Session;
 import service.EventService;
 import validation.EventValidator;
 import util.DateUtil;
 
 import exception.ErrorHandler;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -41,49 +44,53 @@ public class EventConsole {
      * Called by Member 4 from Main.java.
      */
     public void showEventMenu() {
-        boolean exitModule = false;
+        if (!Session.isLoggedIn()) {
+            System.out.println(">> Please log in first (run Main).");
+            return;
+        }
 
-        while (!exitModule) {
+        while (true) {
             System.out.println();
             System.out.println("====================================");
             System.out.println("          EVENT MANAGEMENT          ");
             System.out.println("====================================");
-            System.out.println("1. Create New Event");
-            System.out.println("2. View All Events");
-            System.out.println("3. Search Event by ID");
-            System.out.println("4. Update Event Details");
-            System.out.println("5. Delete Event");
-            System.out.println("6. View Event Categories");
-            System.out.println("7. Return to Main Menu");
-            System.out.println("====================================");
 
-            int choice = ConsoleInput.readMenuChoice("Enter your choice: ", 1, 7);
+            // Only show what the logged-in role is allowed to do
+            List<String> options = new ArrayList<>();
+            if (AccessControl.canCreateEvents()) {
+                options.add("Create New Event");
+            }
+            options.add("View All Events");
+            options.add("Search Event by ID");
+            if (AccessControl.canCreateEvents()) {
+                options.add("Update Event Details");
+                options.add("Delete Event");
+            }
+            options.add("View Event Categories");
+            options.add("Return to Main Menu");
 
-            switch (choice) {
-                case 1:
+            switch (ConsoleInput.readOption(options)) {
+                case "Create New Event":
                     handleCreateEvent();
                     break;
-                case 2:
+                case "View All Events":
                     handleViewAllEvents();
                     break;
-                case 3:
+                case "Search Event by ID":
                     handleSearchEventById();
                     break;
-                case 4:
+                case "Update Event Details":
                     handleUpdateEvent();
                     break;
-                case 5:
+                case "Delete Event":
                     handleDeleteEvent();
                     break;
-                case 6:
+                case "View Event Categories":
                     handleViewCategories();
                     break;
-                case 7:
-                    System.out.println("\nReturning to Main Menu...");
-                    exitModule = true;
-                    break;
                 default:
-                    System.out.println("Invalid selection. Please try again.");
+                    System.out.println("\nReturning to Main Menu...");
+                    return;
             }
         }
     }
@@ -107,7 +114,10 @@ public class EventConsole {
             String venue = ConsoleInput.readValidated("Enter Venue: ", EventValidator::validateVenue);
             int capacity = ConsoleInput.readPositiveInt("Enter Maximum Capacity: ", "Event capacity must be greater than zero.");
             int categoryId = ConsoleInput.readPositiveInt("Enter Category ID: ", "Invalid category ID.", eventService::checkCategory);
-            int organizerId = ConsoleInput.readPositiveInt("Enter Organizer ID: ", "Organiser ID does not exist or is not an organiser.", eventService::checkOrganiser);
+            // An organiser always creates events in their own name; only an admin chooses
+            int organizerId = AccessControl.isAdmin()
+                    ? ConsoleInput.readPositiveInt("Enter Organizer ID: ", "Organiser ID does not exist or is not an organiser.", eventService::checkOrganiser)
+                    : Session.getUserId();
             String status = "UPCOMING"; // Default initial status for newly scheduled events
 
             // Summary confirmation
@@ -232,6 +242,11 @@ public class EventConsole {
                 return;
             }
 
+            if (!AccessControl.canManageEvent(event.getOrganizerId())) {
+                System.out.println(">> Access denied: you can only update your own events.");
+                return;
+            }
+
             System.out.println("\nExisting Details:");
             displayEventCard(event);
 
@@ -324,6 +339,11 @@ public class EventConsole {
 
             if (event == null) {
                 System.out.println(">> No event found with ID: " + eventId);
+                return;
+            }
+
+            if (!AccessControl.canManageEvent(event.getOrganizerId())) {
+                System.out.println(">> Access denied: you can only delete your own events.");
                 return;
             }
 
