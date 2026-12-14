@@ -2,6 +2,7 @@ package dao;
 
 import database.DBConnection;
 import model.Attendance;
+import model.Event;
 import model.Registration;
 
 import java.sql.Connection;
@@ -157,18 +158,23 @@ public class RegistrationDAO {
     // ---- Connection-based methods: used by the service inside a single JDBC transaction ----
 
     // Locks the event row (SELECT ... FOR UPDATE) so concurrent registrations are serialised.
-    // Returns the event capacity, or -1 if the event does not exist.
-    public int lockEventAndGetCapacity(Connection con, int eventId) throws SQLException {
-        String sql = "SELECT capacity FROM Events WHERE event_id = ? FOR UPDATE";
+    // Returns the event's capacity, status and date, or null if the event does not exist.
+    public Event lockEvent(Connection con, int eventId) throws SQLException {
+        String sql = "SELECT capacity, status, event_date FROM Events WHERE event_id = ? FOR UPDATE";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, eventId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return rs.getInt("capacity");
+                    Event event = new Event();
+                    event.setEventId(eventId);
+                    event.setCapacity(rs.getInt("capacity"));
+                    event.setStatus(rs.getString("status"));
+                    event.setEventDate(rs.getDate("event_date").toLocalDate());
+                    return event;
                 }
             }
         }
-        return -1;
+        return null;
     }
 
     // Number of non-cancelled registrations for an event

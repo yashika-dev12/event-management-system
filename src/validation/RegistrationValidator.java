@@ -6,6 +6,8 @@ import exception.ResourceNotFoundException;
 import exception.ValidationException;
 import model.Registration;
 
+import java.time.LocalDate;
+
 /**
  * Validation rules for Module 3 (Registration). All checks here are pure
  * (no database access) so they can be applied inside a JDBC transaction.
@@ -26,6 +28,16 @@ public final class RegistrationValidator {
         return Validator.requireOneOf(status, Validator.REGISTRATION_STATUSES,
                 "Invalid registration status. Allowed values: "
                         + String.join(", ", Validator.REGISTRATION_STATUSES) + ".");
+    }
+
+    /** Registration is closed for cancelled, completed and past events. Today's events stay open. */
+    public static void validateEventIsOpen(String eventStatus, LocalDate eventDate) throws ValidationException {
+        if ("CANCELLED".equals(eventStatus)) {
+            throw new ValidationException("This event has been cancelled.");
+        }
+        if ("COMPLETED".equals(eventStatus) || eventDate.isBefore(LocalDate.now())) {
+            throw new ValidationException("Registration is closed because this event is over.");
+        }
     }
 
     /**

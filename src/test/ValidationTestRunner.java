@@ -324,6 +324,16 @@ public class ValidationTestRunner {
                 validation.Validator.parseId("abc", "user"));
         expect("11d. Registration with non-existent user", ResourceNotFoundException.class,
                 "User ID does not exist.", () -> regService.registerForEvent(999, 1));
+        expectOk("11e. Registration open for today's event", () ->
+                RegistrationValidator.validateEventIsOpen("ONGOING", LocalDate.now()));
+        expect("11f. Cancelled event", ValidationException.class, "This event has been cancelled.", () ->
+                RegistrationValidator.validateEventIsOpen("CANCELLED", LocalDate.now().plusDays(1)));
+        expect("11g. Completed event", ValidationException.class,
+                "Registration is closed because this event is over.", () ->
+                RegistrationValidator.validateEventIsOpen("COMPLETED", LocalDate.now().plusDays(1)));
+        expect("11h. Past event", ValidationException.class,
+                "Registration is closed because this event is over.", () ->
+                RegistrationValidator.validateEventIsOpen("UPCOMING", LocalDate.now().minusDays(1)));
         expect("12. Non-existent event ID (view)", ResourceNotFoundException.class, "Event ID does not exist.", () ->
                 eventService.getEventById(999));
         expect("12b. Non-existent event ID (delete)", ResourceNotFoundException.class, "Event ID does not exist.",

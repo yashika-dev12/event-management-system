@@ -356,6 +356,18 @@ public class RealDbIntegrationTest {
         expect("9c. Registration for non-existent user", ResourceNotFoundException.class, "User ID does not exist.",
                 () -> regs.registerForEvent(2147483000, e2));
 
+        System.out.println("\n=== 10b. Closed events ===");
+        int closed = addEvent(events, organiser, cat, "closed", 5);
+        EventDTO closedEvent = events.getEventById(closed);
+        closedEvent.setStatus("CANCELLED");
+        events.updateEvent(closedEvent);
+        expect("10b. Cancelled event rejects registration", ValidationException.class,
+                "This event has been cancelled.", () -> regs.registerForEvent(p1, closed));
+        closedEvent.setStatus("COMPLETED");
+        events.updateEvent(closedEvent);
+        expect("10c. Completed event rejects registration", ValidationException.class,
+                "Registration is closed because this event is over.", () -> regs.registerForEvent(p1, closed));
+
         System.out.println("\n=== 11. Capacity enforcement ===");
         int e1 = addEvent(events, organiser, cat, "cap1", 1);
         ok("11a. First registration takes the only seat", () -> regs.registerForEvent(p1, e1));

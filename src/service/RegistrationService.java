@@ -12,6 +12,7 @@ import exception.ErrorLogger;
 import exception.ResourceNotFoundException;
 import exception.SqlExceptionTranslator;
 import model.Attendance;
+import model.Event;
 import model.Registration;
 import validation.AttendanceValidator;
 import validation.EventValidator;
@@ -55,6 +56,7 @@ public class RegistrationService {
      * @throws DuplicateRegistrationException if the user is already registered
      * @throws exception.EventCapacityException if the event is full
      * @throws ResourceNotFoundException      if the user or event does not exist
+     * @throws exception.ValidationException  if the event is cancelled, completed or in the past
      */
     public String registerForEvent(int userId, int eventId) throws EmsException {
         UserValidator.validateUserId(userId);
@@ -64,14 +66,15 @@ public class RegistrationService {
         try (Connection con = DBConnection.getInstance().openConnection()) {
             con.setAutoCommit(false);
             try {
-                int capacity = dao.lockEventAndGetCapacity(con, eventId);
-                if (capacity < 0) {
+                Event event = dao.lockEvent(con, eventId);
+                if (event == null) {
                     throw new ResourceNotFoundException("Event ID does not exist.");
                 }
+                RegistrationValidator.validateEventIsOpen(event.getStatus(), event.getEventDate());
                 Registration existing = dao.getRegistration(con, userId, eventId);
                 int active = dao.countActiveRegistrations(con, eventId);
 
-                RegistrationValidator.validateCanRegister(existing, active, capacity);
+                RegistrationValidator.validateCanRegister(existing, active, event.getCapacity());
 
                 String message;
                 if (existing != null) {
